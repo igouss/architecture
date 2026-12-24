@@ -1,0 +1,3 @@
+# Blood compiler/toolchain is provided by the host devbox.
+[tools]
+just = "latest"
