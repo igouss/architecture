@@ -10,7 +10,10 @@
     "noFallthroughCasesInSwitch": true,
     "noPropertyAccessFromIndexSignature": true,
     "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
     "isolatedModules": true,
+    "types": ["node"],
     "noEmit": true
   },
   "exclude": ["node_modules", "dist", "repos"]
