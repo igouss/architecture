@@ -5,11 +5,15 @@ export CHECKS_TODAY := env_var_or_default("CHECKS_TODAY", `date +%Y-%m-%d`)
 
 default: check
 
-# Fast checks (Foundations Run: C) — no network, no full test suite
+# Fast checks (Run: C) — no network, no full test suite
 check:
     pnpm -r exec tsc --noEmit
     pnpm exec biome check --error-on-warnings
     node packages/checks/src/check.mjs
+
+# Print the exact rules enforced by packages/checks
+check-list:
+    node packages/checks/src/check.mjs --list
 
 # Full branch gate (Foundations Run: C + G)
 gate: check

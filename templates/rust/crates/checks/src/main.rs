@@ -273,10 +273,30 @@ fn check_adrs(root: &Path, findings: &mut Vec<String>) {
     }
 }
 
+fn print_rules() {
+    let rules = [
+        ("F1.1", "Domain/api/kit crates declare `#![no_std]` without `extern crate std`"),
+        ("F1.5", "Crates declare `[package.metadata.arch]` and `[lints] workspace = true`"),
+        ("F2.12", "Domain/kit tests live outside `src/` (no inline `#[cfg(test)]`)"),
+        ("F3.1", "No silent lint suppressions in domain/api/kit `src/`"),
+        ("F4.6", "Driven adapters declare `port = \"<ctx>::<Trait>\"`"),
+        ("F5.3", "Scoped crates sync ambient-authority disallow lists in `clippy.toml`"),
+        ("F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"),
+    ];
+    for (id, desc) in rules {
+        println!("{id}\t{desc}");
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().collect();
     let cmd = args.get(1).map_or("check", String::as_str);
     let root = args.get(2).map_or_else(|| PathBuf::from("."), PathBuf::from);
+
+    if cmd == "list" || cmd == "--list" {
+        print_rules();
+        return ExitCode::SUCCESS;
+    }
 
     if cmd == "ambient" {
         return run_ambient(&root);

@@ -5,11 +5,15 @@ export CHECKS_TODAY := env_var_or_default("CHECKS_TODAY", `date +%Y-%m-%d`)
 
 default: check
 
-# Fast checks (Foundations Run: C) — no network, no full test run
+# Fast checks (Run: C) — no network, no full test run
 check:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo check -p kit --target wasm32v1-none
     cargo run -p checks -- check
+
+# Print the exact rules enforced by crates/checks
+check-list:
+    cargo run -p checks -- list
 
 # Full branch gate (Foundations Run: C + G)
 gate: check

@@ -1,11 +1,12 @@
 ---
-description: Implement a Rust vertical slice obeying F1-F11 and just gate
-argument-hint: <slice-id or goal>
+description: Implement a vertical slice in this repository
+argument-hint: <slice-id or feature summary>
 ---
 
-Implement the Rust slice `$ARGUMENTS` following `~/.pi/agent/repos/architecture/profiles/RUST.md`:
+# Implement Slice
 
-1. Read `spec/` and confirm EARS requirements, invariants, and IDs.
-2. Keep domain logic `#![no_std]` and `wasm32v1-none`-clean (F1.1); define ports as `trait`s (F6.1) and wire adapters in `crates/entry/`.
-3. Add `proptest` / `Stateright` tests annotated with `/// covers: <ID>` (F7.5, F8.1, F8.7).
-4. Run `just check` and `just gate` until completely green.
+1. Read `AGENTS.md`, `spec/` (if present), and run `just check-list` to see the exact rules enforced here.
+2. Write the pure core change + external `tests/` (`/// covers: <ID>`) first, then wire ports/adapters/entry.
+3. Run `just check` and `just gate` until green.
+
+Target slice: $ARGUMENTS

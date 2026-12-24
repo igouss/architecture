@@ -1,11 +1,12 @@
 ---
-description: Implement a Blood vertical slice obeying F1-F11 and just gate
-argument-hint: <slice-id or goal>
+description: Implement a vertical slice in this repository
+argument-hint: <slice-id or feature summary>
 ---
 
-Implement the Blood slice `$ARGUMENTS` following `~/.pi/agent/repos/architecture/profiles/BLOOD.md`:
+# Implement Slice
 
-1. Read `spec/` and `~/.agents/skills/blood/SKILL.md`.
-2. Keep domain packages pure (`caps: []`, no `needs { ... }`, F1.1); define ports as `service`s (F6.1), adapters as `layer`s, and wire via `provide` in `packages/entry/`.
-3. Add `pkg/verify` property and `Model<S, A>` tests annotated with `/// covers: <ID>` (F7.5, F8.1, F8.7).
-4. Run `just check` and `just gate` until completely green.
+1. Read `AGENTS.md`, `spec/` (if present), and run `just check-list` to see the exact rules enforced here.
+2. Write the pure core change (`caps: []`, no `needs`) + `tests/*_tests.blood` (`/// covers: <ID>`) first, then wire layers/entry.
+3. Run `just check` and `just gate` until green.
+
+Target slice: $ARGUMENTS

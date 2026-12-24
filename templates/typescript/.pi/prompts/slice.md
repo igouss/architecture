@@ -1,11 +1,12 @@
 ---
-description: Implement a TypeScript (Effect 4.2+ / Effect UI) vertical slice obeying F1-F11
-argument-hint: <slice-id or goal>
+description: Implement a vertical slice in this repository
+argument-hint: <slice-id or feature summary>
 ---
 
-Implement the TypeScript slice `$ARGUMENTS` following `~/.pi/agent/repos/architecture/profiles/TYPESCRIPT.md`:
+# Implement Slice
 
-1. Read `spec/` and `~/.pi/agent/repos/effect/LLMS.md` (plus `ai-docs/src/90_ui/` for UI slices).
-2. Keep domain packages pure synchronous TS (F1.1); define ports via `Context.Service` (F6.1), adapters via `Layer`, and wire at `packages/entry/`.
-3. Add `fast-check` / `@effect/vitest` / `Story.explore` tests annotated with `/** covers: <ID> */` (F7.5, F8.1, F8.7).
-4. Run `just check` and `just gate` until completely green.
+1. Read `AGENTS.md`, `spec/` (if present), and run `just check-list` to see the exact rules enforced here.
+2. Write the pure core change + fast unit/property tests (`covers: <ID>`) first, then wire ports/adapters/entry.
+3. Run `just check` and `just gate` until green.
+
+Target slice: $ARGUMENTS

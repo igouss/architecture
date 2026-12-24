@@ -1,10 +1,6 @@
-# Blood (v0.0.21+) Project Agent Instructions
+# Blood Project Agent Instructions
 
-This repository follows the **Multi-Language Architecture Standard (Blood profile)**.
-
-- **Architecture reference**: `~/.pi/agent/repos/architecture/{FOUNDATIONS,ARCHITECTURE,SPEC}.md` and
-  `~/.pi/agent/repos/architecture/profiles/BLOOD.md`.
-- **Blood skill**: Load the `blood` skill (`~/.agents/skills/blood/SKILL.md`) before writing Blood code.
-- **Domain purity (F1.1)**: Domain packages declare `caps: []` in `package.blood` with zero `needs { ... }` effects.
-- **Verification**: Run `just check` on every edit and `just gate` before finishing a slice.
-- **Traceability (F7.5)**: Annotate tests with `/// covers: <SPEC_ID>`.
+- **Tier:** 1 (single-process app; adjust to 0 or 2 as the project evolves).
+- **Standard:** `~/.pi/agent/repos/architecture/{ARCHITECTURE,SPEC}.md` and `profiles/BLOOD.md`.
+- **Commands:** `just check` (`blood check` + `blood lint` + checks), `just check-list` (print exact enforced rules), `just gate` (`blood test --all-reaching`).
+- **Traceability:** Annotate tests with `/// covers: <ID>`.

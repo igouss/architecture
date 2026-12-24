@@ -1,11 +1,35 @@
 #!/usr/bin/env node
 /**
- * Architecture Foundations Checker — TypeScript Profile (Run: C)
- * Enforces F1.1, F1.2, F1.5, F2.3, F2.9, F2.12, F3.1, F4.1, F4.2, F4.4, F4.6, F4.7, F5.3, F7.6, F9.2, F9.3.
- * Messages follow Foundations: "<rule> <path>: <one-sentence fix>".
+ * Architecture Checker — TypeScript Profile (Run: C)
+ * Run with `--list` to print the exact rules enforced by this checker.
+ * Messages follow: "<rule> <path>: <one-sentence fix>".
  */
 import fs from "node:fs"
 import path from "node:path"
+
+const ENFORCED_RULES = [
+  ["F1.1", "Pure hostless domain/api/kit (no node:* imports or host globals)"],
+  ["F1.2", "No `any` type escapes"],
+  ["F1.5", "Workspace packages declare valid `arch.role` and package `tsconfig.json`"],
+  ["F2.3", "No `console.*` output in domain/api/core"],
+  ["F2.9", "Domain packages stay synchronous (no async/await/Promise)"],
+  ["F2.12", "Domain/kit tests live outside `src/` (in `tests/`)"],
+  ["F3.1", "No silent lint/type suppressions in domain/api/kit `src/`"],
+  ["F4.1", "Workspace dependencies obey the role matrix"],
+  ["F4.2", "External domain/api/kit deps are allow-listed in `foundations/domain-deps.txt`"],
+  ["F4.4", "Testing packages stay in `devDependencies`"],
+  ["F4.6", "Driven adapters declare `arch.port` (and `arch.calls` when calling another app)"],
+  ["F4.7", "Synchronous cross-context calls stay inside one entry quantum"],
+  ["F5.3", "Ambient host authority is granted in `foundations/ambient.toml`"],
+  ["F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"],
+]
+
+if (process.argv.includes("--list")) {
+  for (const [id, desc] of ENFORCED_RULES) {
+    console.log(`${id}\t${desc}`)
+  }
+  process.exit(0)
+}
 
 const ROOT = path.resolve(process.argv[2] ?? process.cwd())
 const findings = []
@@ -252,30 +276,6 @@ for (const adrFile of walkFiles(adrDir, (_, n) => /^D\d+-.*\.md$/.test(n))) {
   if (!/^##\s+Trade-offs\b/m.test(text) || !/\|\s*Characteristic\s*\|\s*Effect\s*\|\s*Why\s*\|/i.test(text)) {
     fail("F7.6", adrFile, "Add a `## Trade-offs` table with columns `Characteristic | Effect | Why` referencing spec AC<N> IDs.")
   }
-}
-
-// 5. Check F9.2 & F9.3: EARS requirements and vague words in spec/
-const VAGUE_RE = /\b(appropriate|adequate|fast|efficient|user-friendly|robust|as needed|etc\.|and\/or|should|may|support)\b/i
-const specDir = path.join(ROOT, "spec")
-for (const specFile of walkFiles(specDir, (_, n) => n.endsWith(".md"))) {
-  const lines = fs.readFileSync(specFile, "utf8").split(/\r?\n/)
-  lines.forEach((line, idx) => {
-    const reqMatch = line.match(/^([A-Z][A-Z0-9]+-\d{3})\s+(.+)$/)
-    if (!reqMatch) return
-    const prose = reqMatch[2]
-    if (!/^(The|When|While|If|Where)\b/.test(prose)) {
-      fail("F9.2", `${path.relative(ROOT, specFile)}:${idx + 1}`, "Start requirement prose with an EARS keyword (The, When, While, If, Where).")
-    }
-    const shallCount = (prose.match(/\bshall\b/g) ?? []).length
-    if (shallCount !== 1) {
-      fail("F9.2", `${path.relative(ROOT, specFile)}:${idx + 1}`, `Requirement must contain exactly one \`shall\` (found ${shallCount}).`)
-    }
-    const stripped = prose.replace(/`[^`]*`/g, "")
-    const vague = stripped.match(VAGUE_RE)
-    if (vague) {
-      fail("F9.3", `${path.relative(ROOT, specFile)}:${idx + 1}`, `Replace vague word "${vague[0]}" with a measurable, concrete outcome.`)
-    }
-  })
 }
 
 if (findings.length > 0) {

@@ -1,10 +1,6 @@
 # Rust Project Agent Instructions
 
-This repository follows the **Multi-Language Architecture Standard (Rust profile)**.
-
-- **Architecture reference**: `~/.pi/agent/repos/architecture/{FOUNDATIONS,ARCHITECTURE,SPEC}.md` and
-  `~/.pi/agent/repos/architecture/profiles/RUST.md`.
-- **Domain purity (F1.1)**: Domain crates must stay `#![no_std]` and compile cleanly for `wasm32v1-none`.
-- **Ambient authority (F5.3)**: Never bypass generated `clippy.toml` disallow lists; regenerate with `just ambient`.
-- **Verification**: Run `just check` on every edit and `just gate` before finishing a slice.
-- **Traceability (F7.5)**: Annotate tests with `/// covers: <SPEC_ID>`.
+- **Tier:** 1 (single-process app; adjust to 0 or 2 as the project evolves).
+- **Standard:** `~/.pi/agent/repos/architecture/{ARCHITECTURE,SPEC}.md` and `profiles/RUST.md`.
+- **Commands:** `just check` (clippy + `wasm32v1-none` + checks), `just check-list` (print exact enforced rules), `just gate` (full tests + `cargo deny`), `just ambient` (sync `clippy.toml`).
+- **Traceability:** Annotate tests with `/// covers: <ID>`.

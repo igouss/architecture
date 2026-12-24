@@ -5,11 +5,15 @@ export CHECKS_TODAY := env_var_or_default("CHECKS_TODAY", `date +%Y-%m-%d`)
 
 default: check
 
-# Fast checks (Foundations Run: C) — no network, no full test suite
+# Fast checks (Run: C) — no network, no full test suite
 check:
     blood check
     blood lint
     blood run checks.main
+
+# Print the exact rules enforced by packages/checks
+check-list:
+    @printf 'F1.1\tPure kit/domain packages declare `caps: []`\nF1.5\tWorkspace roles in `foundations/arch.toml` and `lexicon: true` in `blood-lint.json`\nF2.12\tDomain/kit tests live outside `src/`\n'
 
 # Full branch gate (Foundations Run: C + G)
 gate: check
