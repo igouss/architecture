@@ -1,0 +1,3 @@
+# Allowed crates in domain and api dependency trees (Foundations F4.2)
+serde
+serde_derive

@@ -1,0 +1,4 @@
+max-struct-bools = 0
+max-fn-params-bools = 0
+cognitive-complexity-threshold = 10
+too-many-lines-threshold = 40

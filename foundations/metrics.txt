@@ -1,0 +1,7 @@
+# Standard runtime & relay metrics exported through kit-ports::Metrics (Architecture §6.1, Foundations F11.3)
+command_latency_p99_ms
+conflict_retries_total
+relay_lag_items
+relay_parked_items
+rejected_results_total
+invariant_violations

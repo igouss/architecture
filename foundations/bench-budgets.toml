@@ -1,0 +1,6 @@
+# Declared hot-path benchmark budgets (Foundations F8.4)
+# Add entries only once a hot path is declared in spec/.
+#
+# [[benchmark]]
+# name = "place-order"
+# max_p99_ms = 50

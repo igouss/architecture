@@ -1,0 +1,44 @@
+# Ambient authority grants for TypeScript packages (Foundations F5.3)
+# Scoped roles: kit, kit-ports, api, domain, ports, app, adapter-driven, adapter-driving
+
+[[authority]]
+name = "wall-clock"
+globals = ["Date.now", "new Date"]
+imports = []
+granted = []
+
+[[authority]]
+name = "monotonic-clock"
+globals = ["performance.now", "process.hrtime"]
+imports = ["node:perf_hooks"]
+granted = []
+
+[[authority]]
+name = "environment"
+globals = ["process.env", "process.argv", "process.cwd"]
+imports = []
+granted = []
+
+[[authority]]
+name = "file-system"
+globals = []
+imports = ["node:fs", "node:fs/promises"]
+granted = []
+
+[[authority]]
+name = "network"
+globals = ["fetch", "WebSocket"]
+imports = ["node:http", "node:https", "node:net", "node:tls", "node:dgram"]
+granted = []
+
+[[authority]]
+name = "process"
+globals = ["process.exit", "process.abort"]
+imports = ["node:child_process"]
+granted = []
+
+[[authority]]
+name = "randomness"
+globals = ["Math.random", "crypto.randomUUID", "crypto.getRandomValues"]
+imports = ["node:crypto"]
+granted = []

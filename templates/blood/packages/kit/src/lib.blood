@@ -1,0 +1,21 @@
+/// Result of applying a single fact to an aggregate state (Architecture §2.1).
+/// `apply` never fails; an invalid (state, fact) pair returns `.Impossible(state)`.
+pub enum Applied<S> {
+    Applied(S),
+    Impossible(S),
+}
+
+/// Output of a successful `decide` call (Architecture §2.1).
+pub struct Outcome<Fact, Request, Reply> {
+    pub facts: Vec<Fact>,
+    pub requests: Vec<Request>,
+    pub reply: Reply,
+}
+
+/// Unwrap the state from an `Applied<S>` result, discarding the tag.
+pub fn unwrap_applied<S>(move applied: Applied<S>) -> S {
+    match applied {
+        .Applied(next) => next,
+        .Impossible(same) => same,
+    }
+}

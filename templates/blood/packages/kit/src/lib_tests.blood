@@ -1,0 +1,11 @@
+/// covers: KIT-001
+test "unwrap_applied returns next state for Applied" {
+    let next = kit.unwrap_applied(kit.Applied.Applied(42))
+    assert next == 42
+}
+
+/// covers: KIT-002
+test "unwrap_applied preserves state for Impossible" {
+    let same = kit.unwrap_applied(kit.Applied.Impossible(7))
+    assert same == 7
+}

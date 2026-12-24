@@ -1,0 +1,11 @@
+{
+  "name": "@starter/kit",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/decider.ts"
+  },
+  "arch": {
+    "role": "kit"
+  }
+}

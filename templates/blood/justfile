@@ -1,0 +1,24 @@
+# Blood (v0.0.21+) Architecture Justfile
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+export CHECKS_TODAY := env_var_or_default("CHECKS_TODAY", `date +%Y-%m-%d`)
+
+default: check
+
+# Fast checks (Foundations Run: C) — no network, no full test suite
+check:
+    blood check
+    blood lint
+    blood run checks.main
+
+# Full branch gate (Foundations Run: C + G)
+gate: check
+    blood test --all-reaching
+
+# Slice 1 demo (replace with real entry once S1 is implemented)
+demo-s1 mode="show":
+    @if [ "{{mode}}" = "check" ]; then \
+        echo "TODO: compare demo-s1 output against spec/demos/s1.out"; \
+    else \
+        echo "TODO: run slice 1 demo"; \
+    fi

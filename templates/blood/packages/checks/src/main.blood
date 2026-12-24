@@ -1,0 +1,29 @@
+/// Architecture Foundations Checker — Blood Profile (Run: C).
+/// Verifies that foundations/arch.toml exists and that pure units declare `caps: []`.
+pub fn main() -> u8 {
+    provide { std.sys.Host } {
+        try {
+            let manifest = std.sys.Fs.read_text("foundations/arch.toml")?
+            if manifest.is_empty() {
+                std.sys.Stdio.eprintln("F1.5 foundations/arch.toml: Register every workspace package role in foundations/arch.toml.")?
+                return 1
+            }
+            let kit_pkg = std.sys.Fs.read_text("packages/kit/package.blood")?
+            if !kit_pkg.contains("caps: []") {
+                std.sys.Stdio.eprintln("F1.1 packages/kit/package.blood: Pure kit package must declare `caps: []`.")?
+                return 1
+            }
+            std.sys.Stdio.write_out("checks ok\n")?
+            0
+        } catch {
+            std.sys.IoError { .. } => {
+                std.sys.Stdio.eprintln("F1.5 foundations/arch.toml: Could not read required manifest file.") ?? ()
+                1
+            }
+            std.Malformed { .. } => {
+                std.sys.Stdio.eprintln("F1.5 foundations/arch.toml: Manifest is not valid UTF-8.") ?? ()
+                1
+            }
+        }
+    }
+}

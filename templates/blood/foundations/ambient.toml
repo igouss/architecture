@@ -1,0 +1,42 @@
+# Ambient capability grants for Blood packages (Foundations F5.3)
+# Mirrors Blood's compiler-enforced package.blood `caps` & workspace.blood `grants`.
+
+[[authority]]
+name = "wall-clock"
+cap = "Clock"
+granted = []
+
+[[authority]]
+name = "file-system"
+cap = "Fs"
+granted = []
+
+[[authority]]
+name = "network"
+cap = "Net"
+granted = []
+
+[[authority]]
+name = "process"
+cap = "Process"
+granted = []
+
+[[authority]]
+name = "environment"
+cap = "Env"
+granted = []
+
+[[authority]]
+name = "randomness"
+cap = "Random"
+granted = []
+
+[[authority]]
+name = "database"
+cap = "Db"
+granted = []
+
+[[authority]]
+name = "scheduler"
+cap = "Scheduler"
+granted = []

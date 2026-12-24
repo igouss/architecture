@@ -1,0 +1,2 @@
+# Allowed external dependencies for domain and api packages (Foundations F4.2)
+effect

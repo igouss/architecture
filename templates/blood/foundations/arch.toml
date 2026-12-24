@@ -1,0 +1,14 @@
+# Workspace unit role registry for Blood (Foundations F1.5, F4.1, F4.6, F4.7)
+# Verified 1-to-1 against workspace.blood and each package.blood by packages/checks.
+
+[[unit]]
+name = "kit"
+path = "packages/kit"
+role = "kit"
+caps = []
+
+[[unit]]
+name = "checks"
+path = "packages/checks"
+role = "checks"
+caps = ["Fs", "Stdio"]

@@ -1,0 +1,9 @@
+# Deterministic simulation seeds (Foundations F8.3, F8.6)
+1
+2
+3
+7
+42
+101
+2026
+9999

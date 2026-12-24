@@ -1,0 +1,8 @@
+Workspace {
+    toolchain: "0.0.21"
+    members: [
+        "packages/kit",
+        "packages/checks",
+    ]
+    grants: []
+}

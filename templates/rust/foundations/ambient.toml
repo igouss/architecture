@@ -1,0 +1,50 @@
+# Ambient authority grants for Rust crates (Foundations F5.3)
+# `just ambient` generates per-crate clippy.toml disallowed-methods / disallowed-types.
+
+[[authority]]
+name = "wall-clock"
+paths = ["std::time::SystemTime::now"]
+types = []
+granted = []
+
+[[authority]]
+name = "monotonic-clock"
+paths = ["std::time::Instant::now", "tokio::time::Instant::now"]
+types = []
+granted = []
+
+[[authority]]
+name = "environment"
+paths = ["std::env::var", "std::env::var_os", "std::env::vars", "std::env::args", "std::env::args_os", "std::env::current_dir", "std::env::temp_dir"]
+types = []
+granted = []
+
+[[authority]]
+name = "file-system"
+paths = ["std::fs::read", "std::fs::read_to_string", "std::fs::write", "std::fs::metadata", "std::fs::remove_file", "std::path::Path::exists", "std::path::Path::metadata", "std::path::Path::read_dir"]
+types = ["std::fs::File", "std::fs::OpenOptions", "std::fs::DirBuilder"]
+granted = []
+
+[[authority]]
+name = "network"
+paths = ["std::net::TcpStream::connect", "std::net::TcpStream::connect_timeout", "std::net::TcpListener::bind", "std::net::UdpSocket::bind"]
+types = ["std::net::TcpStream", "std::net::TcpListener", "std::net::UdpSocket"]
+granted = []
+
+[[authority]]
+name = "process"
+paths = ["std::process::exit", "std::process::abort", "std::process::id"]
+types = ["std::process::Command", "std::process::Child"]
+granted = []
+
+[[authority]]
+name = "randomness"
+paths = ["rand::rng", "rand::random", "rand::random_range", "getrandom::fill", "uuid::Uuid::new_v4"]
+types = ["rand::rngs::ThreadRng"]
+granted = []
+
+[[authority]]
+name = "hash-seed"
+paths = ["std::collections::HashMap::new", "std::collections::HashMap::with_capacity", "std::collections::HashSet::new", "std::collections::HashSet::with_capacity"]
+types = ["std::hash::RandomState"]
+granted = []

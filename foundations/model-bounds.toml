@@ -1,0 +1,12 @@
+# Model-checking exploration bounds (Foundations F8.7)
+[relay]
+max_depth = 12
+max_states = 50000
+
+[sagas]
+max_depth = 14
+max_states = 100000
+
+[coordinators]
+max_depth = 10
+max_states = 50000

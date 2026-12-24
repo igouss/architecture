@@ -1,0 +1,9 @@
+# Recorded service-level breaches (Foundations F11.3)
+# Written by monitoring; open breaches without an accepting ADR fail `just gate`.
+#
+# [[breach]]
+# id = "B1"
+# quantum = "shop"
+# characteristic = "AC3"
+# opened = "2027-02-03"
+# cleared = "2027-02-04"

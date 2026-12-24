@@ -1,0 +1,8 @@
+{
+  "name": "@starter/checks",
+  "private": true,
+  "type": "module",
+  "arch": {
+    "role": "checks"
+  }
+}

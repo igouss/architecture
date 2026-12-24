@@ -1,0 +1,4 @@
+# Vendor packages confined to a single driven adapter (Foundations F4.5)
+# [[confined]]
+# pattern = "@aws-sdk/*"
+# adapter = "packages/adapters/driven/aws-s3"

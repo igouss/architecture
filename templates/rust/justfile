@@ -1,0 +1,29 @@
+# Rust Architecture Justfile
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+export CHECKS_TODAY := env_var_or_default("CHECKS_TODAY", `date +%Y-%m-%d`)
+
+default: check
+
+# Fast checks (Foundations Run: C) — no network, no full test run
+check:
+    cargo clippy --workspace --all-targets -- -D warnings
+    cargo check -p kit --target wasm32v1-none
+    cargo run -p checks -- check
+
+# Full branch gate (Foundations Run: C + G)
+gate: check
+    cargo test --workspace
+    cargo deny check
+
+# Regenerate per-crate clippy.toml ambient-authority disallow lists (F5.3)
+ambient:
+    cargo run -p checks -- ambient
+
+# Slice 1 demo (replace with real entry binary once S1 is implemented)
+demo-s1 mode="show":
+    @if [ "{{mode}}" = "check" ]; then \
+        echo "TODO: compare demo-s1 output against spec/demos/s1.out"; \
+    else \
+        echo "TODO: run slice 1 demo"; \
+    fi
