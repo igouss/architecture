@@ -1,5 +1,5 @@
 /// Architecture Foundations Checker — Blood Profile (Run: C).
-/// Verifies that foundations/arch.toml exists and that pure units declare `caps: []`.
+/// Verifies F1.1 (`caps: []`), F1.5 (`arch.toml` & `blood-lint.json`), and F2.12 (no tests in `src/`).
 pub fn main() -> u8 {
     provide { std.sys.Host } {
         try {
@@ -8,16 +8,28 @@ pub fn main() -> u8 {
                 std.sys.Stdio.eprintln("F1.5 foundations/arch.toml: Register every workspace package role in foundations/arch.toml.")?
                 return 1
             }
+            let lint_cfg = std.sys.Fs.read_text("blood-lint.json")?
+            if !lint_cfg.contains("\"lexicon\": true") {
+                std.sys.Stdio.eprintln("F1.5 blood-lint.json: Enable `\"lexicon\": true` in blood-lint.json.")?
+                return 1
+            }
             let kit_pkg = std.sys.Fs.read_text("packages/kit/package.blood")?
             if !kit_pkg.contains("caps: []") {
                 std.sys.Stdio.eprintln("F1.1 packages/kit/package.blood: Pure kit package must declare `caps: []`.")?
                 return 1
             }
+            let kit_src = std.sys.Fs.list("packages/kit/src")?
+            for entry in kit_src {
+                if entry.name.ends_with("_tests.blood") || entry.name.ends_with("_spec.blood") {
+                    std.sys.Stdio.eprintln("F2.12 packages/kit/src/${entry.name}: Move domain/kit tests out of src/ into tests/.")?
+                    return 1
+                }
+            }
             std.sys.Stdio.write_out("checks ok\n")?
             0
         } catch {
             std.sys.IoError { .. } => {
-                std.sys.Stdio.eprintln("F1.5 foundations/arch.toml: Could not read required manifest file.") ?? ()
+                std.sys.Stdio.eprintln("F1.5 foundations/arch.toml: Could not read required manifest or directory.") ?? ()
                 1
             }
             std.Malformed { .. } => {

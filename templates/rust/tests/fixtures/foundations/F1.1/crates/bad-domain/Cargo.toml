@@ -1,0 +1,11 @@
+[package]
+name = "bad-domain"
+edition = "2024"
+version = "0.1.0"
+
+[lints]
+workspace = true
+
+[package.metadata.arch]
+role = "domain"
+context = "demo"

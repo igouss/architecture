@@ -1,10 +1,12 @@
+import type { BoundedArray } from "./bounded.ts"
+
 export type Applied<S> =
   | { readonly _tag: "Applied"; readonly state: S }
   | { readonly _tag: "Impossible"; readonly state: S }
 
 export interface Outcome<Fact, Request, Reply> {
-  readonly facts: ReadonlyArray<Fact>
-  readonly requests: ReadonlyArray<Request>
+  readonly facts: BoundedArray<Fact>
+  readonly requests: BoundedArray<Request>
   readonly reply: Reply
 }
 

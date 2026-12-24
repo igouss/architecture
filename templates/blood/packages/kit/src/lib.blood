@@ -1,3 +1,73 @@
+/// Error returned when a bounded string or collection exceeds its declared maximum (F2.14).
+@derive(Copy, Eq, Show)
+pub enum LimitExceeded {
+    TooLong { max: u64, actual: u64 },
+}
+
+/// UTF-8 byte-bounded string (F2.7, F2.14).
+pub struct BoundedString {
+    priv inner: str,
+    priv max_bytes: u64,
+}
+
+impl BoundedString {
+    pub fn parse(raw: str, max_bytes: u64) -> BoundedString fails { LimitExceeded } {
+        let actual = raw.len()
+        if actual > max_bytes {
+            fail LimitExceeded.TooLong { max: max_bytes, actual }
+        }
+        BoundedString { inner: raw, max_bytes }
+    }
+
+    pub fn as_str(self) -> str {
+        self.inner
+    }
+
+    pub fn byte_len(self) -> u64 {
+        self.inner.len()
+    }
+}
+
+/// Bounded sequence (F2.7, F2.14).
+pub struct BoundedVec<T> {
+    priv items: Vec<T>,
+    priv max_len: u64,
+}
+
+impl<T> BoundedVec<T> {
+    pub fn empty(max_len: u64) -> BoundedVec<T> {
+        BoundedVec { items: Vec.new<T>(), max_len }
+    }
+
+    pub fn parse(move items: Vec<T>, max_len: u64) -> BoundedVec<T> fails { LimitExceeded } {
+        let actual = items.len()
+        if actual > max_len {
+            fail LimitExceeded.TooLong { max: max_len, actual }
+        }
+        BoundedVec { items: move items, max_len }
+    }
+
+    pub fn len(self) -> u64 {
+        self.items.len()
+    }
+}
+
+/// Bounded deterministic map backed by `std.OrderedMap` (F2.6, F2.7, F2.14).
+pub struct BoundedMap<K, V> {
+    priv entries: std.OrderedMap<K, V>,
+    priv max_len: u64,
+}
+
+impl<K: Eq + Hash, V> BoundedMap<K, V> {
+    pub fn empty(max_len: u64) -> BoundedMap<K, V> {
+        BoundedMap { entries: std.OrderedMap.new<K, V>(), max_len }
+    }
+
+    pub fn len(self) -> u64 {
+        self.entries.len()
+    }
+}
+
 /// Result of applying a single fact to an aggregate state (Architecture §2.1).
 /// `apply` never fails; an invalid (state, fact) pair returns `.Impossible(state)`.
 pub enum Applied<S> {
@@ -5,10 +75,10 @@ pub enum Applied<S> {
     Impossible(S),
 }
 
-/// Output of a successful `decide` call (Architecture §2.1).
+/// Output of a successful `decide` call (Architecture §2.1, F2.14).
 pub struct Outcome<Fact, Request, Reply> {
-    pub facts: Vec<Fact>,
-    pub requests: Vec<Request>,
+    pub facts: BoundedVec<Fact>,
+    pub requests: BoundedVec<Request>,
     pub reply: Reply,
 }
 

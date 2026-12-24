@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
  * Architecture Foundations Checker — TypeScript Profile (Run: C)
- * Enforces F1.5, F2.12, F3.1, F4.1, F4.2, F4.4, F4.6, F4.7, F7.6, F9.2, F9.3.
+ * Enforces F1.1, F1.2, F1.5, F2.3, F2.9, F2.12, F3.1, F4.1, F4.2, F4.4, F4.6, F4.7, F5.3, F7.6, F9.2, F9.3.
  * Messages follow Foundations: "<rule> <path>: <one-sentence fix>".
  */
 import fs from "node:fs"
 import path from "node:path"
 
-const ROOT = process.cwd()
+const ROOT = path.resolve(process.argv[2] ?? process.cwd())
 const findings = []
 
 const fail = (rule, file, fix) => {
-  findings.push(`${rule} ${path.relative(ROOT, file) || "."}: ${fix}`)
+  const rel = typeof file === "string" && file.startsWith(ROOT) ? path.relative(ROOT, file) : file
+  findings.push(`${rule} ${rel || "."}: ${fix}`)
 }
 
 const VALID_ROLES = new Set([
@@ -28,6 +29,17 @@ const VALID_ROLES = new Set([
   "entry",
   "shell",
   "checks",
+])
+
+const AMBIENT_SCOPED = new Set([
+  "kit",
+  "kit-ports",
+  "api",
+  "domain",
+  "ports",
+  "app",
+  "adapter-driven",
+  "adapter-driving",
 ])
 
 const ALLOWED_WORKSPACE_DEPS = {
@@ -59,11 +71,32 @@ function walkFiles(dir, predicate, out = []) {
   return out
 }
 
-// 1. Discover workspace packages under packages/ and tests/
-const pkgFiles = [
-  ...walkFiles(path.join(ROOT, "packages"), (_, name) => name === "package.json"),
-  ...walkFiles(path.join(ROOT, "tests"), (_, name) => name === "package.json"),
-]
+function parseTomlStringArray(block, key) {
+  const re = new RegExp(`^${key}\\s*=\\s*\\[([^\\]]*)\\]`, "m")
+  const m = block.match(re)
+  if (!m) return []
+  return [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1])
+}
+
+function loadAmbient(root) {
+  const p = path.join(root, "foundations", "ambient.toml")
+  if (!fs.existsSync(p)) return []
+  return fs
+    .readFileSync(p, "utf8")
+    .split("[[authority]]")
+    .slice(1)
+    .map((block) => ({
+      name: (block.match(/^name\s*=\s*"([^"]+)"/m) ?? [])[1] ?? "unknown",
+      globals: parseTomlStringArray(block, "globals"),
+      imports: parseTomlStringArray(block, "imports"),
+      granted: new Set(parseTomlStringArray(block, "granted")),
+    }))
+}
+
+const authorities = loadAmbient(ROOT)
+
+// 1. Discover workspace packages under packages/ (excluding tests/fixtures)
+const pkgFiles = walkFiles(path.join(ROOT, "packages"), (_, name) => name === "package.json")
 
 const packages = new Map()
 for (const file of pkgFiles) {
@@ -72,6 +105,10 @@ for (const file of pkgFiles) {
   if (!arch || typeof arch.role !== "string" || !VALID_ROLES.has(arch.role)) {
     fail("F1.5", file, 'Declare a valid `"arch": { "role": "<role>" }` in package.json.')
     continue
+  }
+  const tsconfigPath = path.join(path.dirname(file), "tsconfig.json")
+  if (!fs.existsSync(tsconfigPath)) {
+    fail("F1.5", file, "Add a package-level tsconfig.json extending tsconfig.base.json.")
   }
   packages.set(pkg.name, { file, dir: path.dirname(file), pkg, arch })
 }
@@ -88,14 +125,13 @@ const domainDepsAllow = new Set(
     : []
 )
 
-// 3. Check F4.1, F4.2, F4.4, F4.6, F4.7, F2.12, F3.1
+// 3. Check package & source rules
 for (const [, unit] of packages) {
   const { file, dir, pkg, arch } = unit
   const role = arch.role
   const prodDeps = { ...(pkg.dependencies ?? {}), ...(pkg.peerDependencies ?? {}) }
   const allDeps = { ...prodDeps, ...(pkg.devDependencies ?? {}) }
 
-  // F4.6: driven adapters declare port
   if (role === "adapter-driven") {
     if (typeof arch.port !== "string" || !arch.port.includes("::")) {
       fail("F4.6", file, 'Add `"port": "<ctx>::<Port>"` (or `"kit::<Port>"`) to `"arch"` in package.json.')
@@ -106,15 +142,12 @@ for (const [, unit] of packages) {
     const depUnit = packages.get(depName)
     if (depUnit) {
       const depRole = depUnit.arch.role
-      // F4.4: testing packages devDependencies only
       if ((depRole === "kit-testing" || depRole === "test") && role !== "test") {
         fail("F4.4", file, `Move testing dependency "${depName}" from dependencies to devDependencies.`)
       }
-      // F4.1: role dependency matrix
       if (!ALLOWED_WORKSPACE_DEPS[role].has(depRole)) {
         fail("F4.1", file, `Remove forbidden workspace dependency "${depName}" (role "${depRole}") from "${role}".`)
       }
-      // F4.1: context boundaries for ports/domain/adapter-driven
       if ((role === "ports" || role === "domain") && depRole === "domain" && depUnit.arch.context !== arch.context) {
         fail("F4.1", file, `Do not depend on another context's domain "${depName}"; depend on its api instead.`)
       }
@@ -122,14 +155,12 @@ for (const [, unit] of packages) {
         fail("F4.6", file, `Declare \`"calls": "${depUnit.arch.context}"\` in "arch" to call another context's app.`)
       }
     } else if (role === "domain" || role === "api" || role === "kit") {
-      // F4.2: domain/api external dependency allow-list
       if (!domainDepsAllow.has(depName)) {
         fail("F4.2", file, `Remove external dependency "${depName}" from ${role} or add it to foundations/domain-deps.txt via ADR.`)
       }
     }
   }
 
-  // F4.7: entry units depending on a `calls` adapter must list both contexts
   if (role === "entry") {
     const entryContexts = new Set(Array.isArray(arch.contexts) ? arch.contexts : [])
     for (const depName of Object.keys(allDeps)) {
@@ -143,26 +174,74 @@ for (const [, unit] of packages) {
     }
   }
 
-  // F2.12: no test files inside domain/src/
   const srcDir = path.join(dir, "src")
-  if (role === "domain") {
+  if (role === "domain" || role === "kit") {
     for (const testFile of walkFiles(srcDir, (_, n) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(n))) {
-      fail("F2.12", testFile, "Move domain tests out of src/ into the domain package's tests/ directory.")
+      fail("F2.12", testFile, "Move domain tests out of src/ into the package's tests/ directory.")
     }
   }
 
-  // F3.1: no lint/type suppressions in domain/api/kit src/
-  if (role === "domain" || role === "api" || role === "kit") {
-    for (const srcFile of walkFiles(srcDir, (_, n) => /\.[cm]?[jt]sx?$/.test(n))) {
-      const lines = fs.readFileSync(srcFile, "utf8").split(/\r?\n/)
-      lines.forEach((line, idx) => {
-        if (/@ts-ignore|@ts-expect-error|eslint-disable/.test(line)) {
-          fail("F3.1", `${srcFile}:${idx + 1}`, "Remove type/lint suppression from domain/api src/.")
-        } else if (/biome-ignore/.test(line) && !/noDeprecated:\s*F11\.1:\s*until\s+\d{4}-\d{2}-\d{2}/.test(line)) {
-          fail("F3.1", `${srcFile}:${idx + 1}`, "Remove biome-ignore from domain/api src/ (only F11.1 dated noDeprecated is permitted).")
+  const srcFiles = walkFiles(srcDir, (_, n) => /\.[cm]?[jt]sx?$/.test(n))
+  for (const srcFile of srcFiles) {
+    const lines = fs.readFileSync(srcFile, "utf8").split(/\r?\n/)
+    const relSrc = path.relative(ROOT, srcFile)
+
+    lines.forEach((line, idx) => {
+      const loc = `${relSrc}:${idx + 1}`
+      const trimmed = line.trim()
+      if (trimmed.startsWith("//") || trimmed.startsWith("*")) {
+        if ((role === "domain" || role === "api" || role === "kit")) {
+          if (/@ts-ignore|@ts-expect-error|eslint-disable/.test(line)) {
+            fail("F3.1", loc, "Remove type/lint suppression from domain/api src/.")
+          } else if (/biome-ignore/.test(line) && !/noDeprecated:\s*F11\.1:\s*until\s+\d{4}-\d{2}-\d{2}/.test(line)) {
+            fail("F3.1", loc, "Remove biome-ignore from domain/api src/ (only F11.1 dated noDeprecated is permitted).")
+          }
         }
-      })
-    }
+        return
+      }
+
+      // F1.1: pure hostless domain/api/kit
+      if (role === "domain" || role === "api" || role === "kit") {
+        if (/from\s+["']node:/.test(line)) {
+          fail("F1.1", loc, "Remove Node built-in import from hostless domain/api/kit package.")
+        }
+        if (/\b(process\.|fetch\(|window\.|document\.|setTimeout\(|setInterval\()/.test(line)) {
+          fail("F1.1", loc, "Remove host global access from pure domain/api/kit package.")
+        }
+      }
+
+      // F1.2: no `any` escape hatches
+      if (role !== "checks" && /:\s*any\b|\bas\s+any\b/.test(line)) {
+        fail("F1.2", loc, "Replace `any` with a concrete type or Schema.")
+      }
+
+      // F2.3: no console output in domain/api/core
+      if (["domain", "api", "kit", "kit-ports", "ports", "app"].includes(role) && /\bconsole\./.test(line)) {
+        fail("F2.3", loc, "Remove console output from domain/api/core; emit telemetry in adapters/runtime.")
+      }
+
+      // F2.9: domain is synchronous
+      if (role === "domain" && /\b(async\s+function|async\s*\(|await\b|Promise<)/.test(line)) {
+        fail("F2.9", loc, "Keep domain synchronous; move async effects to ports/app.")
+      }
+
+      // F5.3: ambient authority checks
+      if (AMBIENT_SCOPED.has(role)) {
+        for (const auth of authorities) {
+          if (auth.granted.has(pkg.name)) continue
+          for (const imp of auth.imports) {
+            if (line.includes(`"${imp}"`) || line.includes(`'${imp}'`)) {
+              fail("F5.3", loc, `Ambient authority "${auth.name}" (${imp}) is not granted to "${pkg.name}" in foundations/ambient.toml.`)
+            }
+          }
+          for (const glob of auth.globals) {
+            if (line.includes(glob)) {
+              fail("F5.3", loc, `Ambient authority "${auth.name}" (${glob}) is not granted to "${pkg.name}" in foundations/ambient.toml.`)
+            }
+          }
+        }
+      }
+    })
   }
 }
 
@@ -185,16 +264,16 @@ for (const specFile of walkFiles(specDir, (_, n) => n.endsWith(".md"))) {
     if (!reqMatch) return
     const prose = reqMatch[2]
     if (!/^(The|When|While|If|Where)\b/.test(prose)) {
-      fail("F9.2", `${specFile}:${idx + 1}`, "Start requirement prose with an EARS keyword (The, When, While, If, Where).")
+      fail("F9.2", `${path.relative(ROOT, specFile)}:${idx + 1}`, "Start requirement prose with an EARS keyword (The, When, While, If, Where).")
     }
     const shallCount = (prose.match(/\bshall\b/g) ?? []).length
     if (shallCount !== 1) {
-      fail("F9.2", `${specFile}:${idx + 1}`, `Requirement must contain exactly one \`shall\` (found ${shallCount}).`)
+      fail("F9.2", `${path.relative(ROOT, specFile)}:${idx + 1}`, `Requirement must contain exactly one \`shall\` (found ${shallCount}).`)
     }
     const stripped = prose.replace(/`[^`]*`/g, "")
     const vague = stripped.match(VAGUE_RE)
     if (vague) {
-      fail("F9.3", `${specFile}:${idx + 1}`, `Replace vague word "${vague[0]}" with a measurable, concrete outcome.`)
+      fail("F9.3", `${path.relative(ROOT, specFile)}:${idx + 1}`, `Replace vague word "${vague[0]}" with a measurable, concrete outcome.`)
     }
   })
 }

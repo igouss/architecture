@@ -1,0 +1,4 @@
+[package]
+name = "missing-meta"
+edition = "2024"
+version = "0.1.0"

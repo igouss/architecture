@@ -1,0 +1,39 @@
+/// covers: KIT-001
+test "unwrap_applied returns next state for Applied" {
+    let next = kit.unwrap_applied(kit.Applied.Applied(42))
+    assert next == 42
+}
+
+/// covers: KIT-002
+test "unwrap_applied preserves state for Impossible" {
+    let same = kit.unwrap_applied(kit.Applied.Impossible(7))
+    assert same == 7
+}
+
+/// covers: KIT-003
+test "BoundedString accepts at byte limit and refuses past limit" {
+    let ok = kit.BoundedString.parse("abcd", 4)?
+    assert ok.as_str() == "abcd"
+
+    let refused = try {
+        let _ = kit.BoundedString.parse("abcde", 4)?
+        false
+    } catch {
+        kit.LimitExceeded.TooLong { max, actual } => max == 4 && actual == 5
+    }
+    assert refused
+}
+
+/// covers: KIT-004
+test "BoundedVec accepts at limit and refuses past limit" {
+    let ok = kit.BoundedVec.parse([1, 2, 3], 3)?
+    assert ok.len() == 3
+
+    let refused = try {
+        let _ = kit.BoundedVec.parse([1, 2, 3, 4], 3)?
+        false
+    } catch {
+        kit.LimitExceeded.TooLong { max, actual } => max == 3 && actual == 4
+    }
+    assert refused
+}

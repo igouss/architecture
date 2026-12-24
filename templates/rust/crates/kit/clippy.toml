@@ -2,3 +2,54 @@ max-struct-bools = 0
 max-fn-params-bools = 0
 cognitive-complexity-threshold = 10
 too-many-lines-threshold = 40
+
+# BEGIN GENERATED AMBIENT (F5.3)
+disallowed-methods = [
+    "std::time::SystemTime::now",
+    "std::time::Instant::now",
+    "tokio::time::Instant::now",
+    "std::env::var",
+    "std::env::var_os",
+    "std::env::vars",
+    "std::env::args",
+    "std::env::args_os",
+    "std::env::current_dir",
+    "std::env::temp_dir",
+    "std::fs::read",
+    "std::fs::read_to_string",
+    "std::fs::write",
+    "std::fs::metadata",
+    "std::fs::remove_file",
+    "std::path::Path::exists",
+    "std::path::Path::metadata",
+    "std::path::Path::read_dir",
+    "std::net::TcpStream::connect",
+    "std::net::TcpStream::connect_timeout",
+    "std::net::TcpListener::bind",
+    "std::net::UdpSocket::bind",
+    "std::process::exit",
+    "std::process::abort",
+    "std::process::id",
+    "rand::rng",
+    "rand::random",
+    "rand::random_range",
+    "getrandom::fill",
+    "uuid::Uuid::new_v4",
+    "std::collections::HashMap::new",
+    "std::collections::HashMap::with_capacity",
+    "std::collections::HashSet::new",
+    "std::collections::HashSet::with_capacity",
+]
+disallowed-types = [
+    "std::fs::File",
+    "std::fs::OpenOptions",
+    "std::fs::DirBuilder",
+    "std::net::TcpStream",
+    "std::net::TcpListener",
+    "std::net::UdpSocket",
+    "std::process::Command",
+    "std::process::Child",
+    "rand::rngs::ThreadRng",
+    "std::hash::RandomState",
+]
+# END GENERATED AMBIENT (F5.3)

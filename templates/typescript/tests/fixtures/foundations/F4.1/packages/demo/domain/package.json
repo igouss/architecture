@@ -1,0 +1,1 @@
+{ "name": "@fx/domain", "private": true, "dependencies": { "@fx/app": "workspace:*" }, "arch": { "role": "domain", "context": "demo" } }
