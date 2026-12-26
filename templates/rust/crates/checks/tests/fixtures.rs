@@ -19,7 +19,7 @@ fn run_checks_on(fixture: &str) -> (bool, String) {
 /// covers: F7.4
 #[test]
 fn foundation_fixtures_fail_with_expected_rule_ids() {
-    for rule in ["F1.1", "F1.5", "F2.12", "F3.1"] {
+    for rule in ["F1.1", "F1.5", "F2.12", "F3.1", "F7.7", "F7.8"] {
         let (ok, stderr) = run_checks_on(rule);
         assert!(
             !ok,
