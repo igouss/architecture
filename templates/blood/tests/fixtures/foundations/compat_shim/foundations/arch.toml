@@ -1,4 +1,0 @@
-[[unit]]
-name = "demo"
-path = "packages/demo"
-role = "app"

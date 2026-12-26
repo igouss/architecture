@@ -1,5 +1,0 @@
-[[authority]]
-name = "wall-clock"
-globals = ["Date.now"]
-imports = []
-granted = []

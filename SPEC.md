@@ -13,7 +13,7 @@ A product spec lives in `spec/` and states **what** to build and **why**—high-
 
 ```markdown
 # <Product> — <one-line purpose>
-Tier: 0 | 1 | 2 · Language(s): Rust | TypeScript | Blood
+Tier: 0 | 1 | 2 · Language(s): Rust | TypeScript
 
 ## 1. Purpose & Glossary
 - **Problem:** <concrete pain>

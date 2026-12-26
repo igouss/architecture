@@ -1,3 +1,0 @@
-test "reads src" {
-    let _ = std.sys.Fs.read_to_string("src/lib.blood")
-}
