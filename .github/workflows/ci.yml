@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install arch-check
+        uses: igouss/arch-check@v0.2.0
+        with:
+          run: check .
+      - name: Verify Rust template and fixtures
+        working-directory: templates/rust
+        run: |
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+          arch-check check .
+          arch-check fixtures tests/fixtures/foundations
+      - name: Verify TypeScript template and fixtures
+        working-directory: templates/typescript
+        run: |
+          arch-check check .
+          arch-check fixtures tests/fixtures/foundations
+          node --test packages/kit/tests/*.test.ts
+      - name: Verify Blood template and fixtures
+        working-directory: templates/blood
+        run: |
+          arch-check check .
+          arch-check fixtures tests/fixtures/foundations
