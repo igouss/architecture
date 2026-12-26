@@ -1,0 +1,8 @@
+{
+  "name": "@demo/bloated-api",
+  "version": "0.1.0",
+  "type": "module",
+  "arch": {
+    "role": "app"
+  }
+}

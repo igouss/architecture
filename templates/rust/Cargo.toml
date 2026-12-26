@@ -12,6 +12,10 @@ publish = false
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+dead_code = "deny"
+deprecated = "deny"
+unreachable_code = "deny"
+unused_imports = "deny"
 
 [workspace.lints.clippy]
 wildcard_enum_match_arm = "deny"

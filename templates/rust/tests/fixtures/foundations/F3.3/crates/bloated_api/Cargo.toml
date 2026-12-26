@@ -1,0 +1,10 @@
+[package]
+name = "bloated_api"
+version = "0.1.0"
+edition = "2024"
+
+[package.metadata.arch]
+role = "app"
+
+[lints]
+workspace = true

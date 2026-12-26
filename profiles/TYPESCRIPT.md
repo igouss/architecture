@@ -24,13 +24,14 @@ Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to TypeScript (`pnpm` workspaces, 
 ## Compiler & Lint Guardrails
 
 - **Strict `tsc`:** `strict`, `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, `verbatimModuleSyntax`.
-- **Biome:** Zero warnings, `noExplicitAny`, `noNonNullAssertion`, `noConsole` in pure/core packages.
+- **Biome:** Zero warnings (rules live in `templates/typescript/biome.json`).
 - **Pure core (`domain`, `api`, `kit`):** Synchronous ESM only—no `node:*` imports, no `async`/`await`/`Promise`, no host globals (`process`, `fetch`, `window`, `Date`, `Math.random`).
 - **Ambient authority (F5.3):** Checked against `foundations/ambient.toml`.
 - **Traceability:** Annotate tests with `/** covers: <ID> */`; keep domain tests in `tests/`, outside `src/`.
 
 ## Escalation Tools (Add When Needed)
 
+- Dead export/file/dep detection: `knip`
 - Property testing: `fast-check`
 - Effect / Effect UI deterministic testing: `TestClock`, in-memory `Layer`s, `HtmlPlay` / `Story.explore` (see vendored `90_ui` docs)
 - Mutation testing: Stryker (`@stryker-mutator/core`)

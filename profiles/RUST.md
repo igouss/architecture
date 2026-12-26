@@ -23,13 +23,14 @@ context = "cart"                 # optional at Tier 0; required per context at T
 
 ## Compiler & Lint Guardrails
 
-- **Workspace lints (`Cargo.toml`):** `unsafe_code = "forbid"`, `wildcard_enum_match_arm = "deny"`, `allow_attributes_without_reason = "deny"`.
+- **Workspace lints:** Defined in `templates/rust/Cargo.toml`; reject unknown/stale boundary fields with `#[serde(deny_unknown_fields)]`.
 - **Pure core (`domain`, `kit`, `api`):** `#![no_std]` (verified with `--target wasm32v1-none`), `deny(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::arithmetic_side_effects, clippy::print_stdout, clippy::print_stderr, clippy::dbg_macro)`.
 - **Domain tests:** External integration tests under `tests/` (not inline `#[cfg(test)]` in `src/`), annotated with `/// covers: <ID>`.
 - **Ambient authority (F5.3):** Confined via `foundations/ambient.toml` → generated `clippy.toml` disallow lists.
 
 ## Escalation Tools (Add When Needed)
 
+- Unused dependency detection: `cargo-machete`
 - Property testing: `proptest`
 - Model checking (Tier 2 sagas/coordinators): `stateright`
 - Mutation testing: `cargo-mutants --in-diff`

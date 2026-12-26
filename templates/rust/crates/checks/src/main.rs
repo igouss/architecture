@@ -166,15 +166,38 @@ fn check_suppression_line(line: &str) -> bool {
     if trimmed.starts_with("//") {
         return false;
     }
-    let has_attr = trimmed.contains("#[allow(")
+    trimmed.contains("#[allow(")
         || trimmed.contains("#![allow(")
         || trimmed.contains("#[expect(")
-        || trimmed.contains("#![expect(");
-    if !has_attr {
+        || trimmed.contains("#![expect(")
+}
+
+fn check_deprecated_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    if trimmed.starts_with("//") {
         return false;
     }
-    !(trimmed.contains("expect(deprecated") && trimmed.contains("F11.1: until "))
+    trimmed.contains("#[deprecated") || trimmed.contains("#![deprecated")
 }
+
+fn extract_usize_value(content: &str, key: &str) -> Option<usize> {
+    for line in content.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix(key)
+            && let Some(after_eq) = rest.trim_start().strip_prefix('=')
+            && let Ok(val) = after_eq.trim().parse::<usize>()
+        {
+            return Some(val);
+        }
+    }
+    None
+}
+
+fn count_rust_pub_items(src: &str) -> usize {
+    src.lines().filter(|line| line.starts_with("pub ")).count()
+}
+
+const DEFAULT_MAX_PUB_ITEMS: usize = 12;
 
 fn check_crates(root: &Path, findings: &mut Vec<String>) {
     let authorities = parse_ambient(root);
@@ -221,40 +244,65 @@ fn check_crates(root: &Path, findings: &mut Vec<String>) {
             }
         }
 
+        let mut rs_files = Vec::new();
+        collect_files(&crate_dir.join("src"), ".rs", &mut rs_files);
         let is_domain_or_api = matches!(role.as_str(), "domain" | "api" | "kit");
-        if is_domain_or_api {
-            let lib_rs = crate_dir.join("src/lib.rs");
-            if let Ok(lib) = fs::read_to_string(&lib_rs)
-                && (!lib.contains("#![no_std]") || lib.contains("extern crate std"))
+
+        let lib_rs = crate_dir.join("src/lib.rs");
+        if let Ok(lib) = fs::read_to_string(&lib_rs) {
+            let lib_rel = lib_rs.strip_prefix(root).unwrap_or(&lib_rs).display();
+            if is_domain_or_api && (!lib.contains("#![no_std]") || lib.contains("extern crate std"))
             {
                 findings.push(format!(
-                    "F1.1 {}: Declare `#![no_std]` and remove any `extern crate std`.",
-                    lib_rs.strip_prefix(root).unwrap_or(&lib_rs).display()
+                    "F1.1 {lib_rel}: Declare `#![no_std]` and remove any `extern crate std`."
                 ));
             }
-            let mut rs_files = Vec::new();
-            collect_files(&crate_dir.join("src"), ".rs", &mut rs_files);
-            for rs in rs_files {
-                let Ok(src) = fs::read_to_string(&rs) else {
-                    continue;
-                };
-                let rs_rel = rs.strip_prefix(root).unwrap_or(&rs).display();
-                if matches!(role.as_str(), "domain" | "kit") && src.contains("#[cfg(test)]") {
+            if matches!(role.as_str(), "domain" | "api" | "kit" | "app") {
+                let limit =
+                    extract_usize_value(&content, "max_pub_items").unwrap_or(DEFAULT_MAX_PUB_ITEMS);
+                let count = count_rust_pub_items(&lib);
+                if count > limit {
                     findings.push(format!(
-                        "F2.12 {rs_rel}: Move domain tests out of `src/` into `tests/`."
+                        "F3.3 {lib_rel}: Public API exceeds limit ({count} > {limit}); keep internals `pub(crate)` and expose only a minimal public boundary."
                     ));
                 }
-                for (idx, line) in src.lines().enumerate() {
-                    if check_suppression_line(line) {
-                        findings.push(format!(
-                            "F3.1 {rs_rel}:{}: Remove lint suppression from domain/api src/.",
-                            idx + 1
-                        ));
-                    }
+            }
+        }
+
+        for rs in rs_files {
+            let Ok(src) = fs::read_to_string(&rs) else {
+                continue;
+            };
+            let rs_rel = rs.strip_prefix(root).unwrap_or(&rs).display();
+            if matches!(role.as_str(), "domain" | "kit") && src.contains("#[cfg(test)]") {
+                findings.push(format!(
+                    "F2.12 {rs_rel}: Move domain tests out of `src/` into `tests/`."
+                ));
+            }
+            for (idx, line) in src.lines().enumerate() {
+                if is_domain_or_api && check_suppression_line(line) {
+                    findings.push(format!(
+                        "F3.1 {rs_rel}:{}: Remove lint suppression from domain/api src/.",
+                        idx + 1
+                    ));
+                }
+                if role != "checks" && check_deprecated_line(line) {
+                    findings.push(format!(
+                        "F3.2 {rs_rel}:{}: Refactor all callers and delete obsolete symbols instead of adding deprecation shims.",
+                        idx + 1
+                    ));
                 }
             }
         }
     }
+}
+
+fn has_valid_adr_status(text: &str) -> bool {
+    text.lines().any(|line| {
+        let trimmed = line.trim();
+        trimmed.starts_with("- **Status:** Accepted")
+            || trimmed.starts_with("- **Status:** Proposed")
+    })
 }
 
 fn check_adrs(root: &Path, findings: &mut Vec<String>) {
@@ -264,11 +312,103 @@ fn check_adrs(root: &Path, findings: &mut Vec<String>) {
         let Ok(text) = fs::read_to_string(&adr) else {
             continue;
         };
-        if !text.contains("## Trade-offs") || !text.contains("| Characteristic | Effect | Why |") {
-            let rel = adr.strip_prefix(root).unwrap_or(&adr).display();
+        let rel = adr.strip_prefix(root).unwrap_or(&adr).display();
+        if !has_valid_adr_status(&text) {
             findings.push(format!(
-                "F7.6 {rel}: Add a `## Trade-offs` table with `| Characteristic | Effect | Why |`."
+                "F7.6 {rel}: Set `- **Status:** Accepted` or `Proposed` (delete obsolete ADRs instead of Superseded/Deprecated; git holds history)."
             ));
+        }
+        if !text.contains("## Revisit When") {
+            findings.push(format!(
+                "F7.6 {rel}: Add a `## Revisit When` section naming falsification triggers."
+            ));
+        }
+        if !text.contains("## Trade-offs") || !text.contains("| ") {
+            findings.push(format!(
+                "F7.6 {rel}: Add a `## Trade-offs` section with a Markdown comparison table."
+            ));
+        }
+    }
+}
+
+fn extract_markdown_links(line: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let bytes = line.as_bytes();
+    let mut i = 0;
+    let mut in_code = false;
+    while i < bytes.len() {
+        if bytes[i] == b'`' {
+            in_code = !in_code;
+            i += 1;
+            continue;
+        }
+        if !in_code && bytes[i] == b']' && i + 1 < bytes.len() && bytes[i + 1] == b'(' {
+            let start = i + 2;
+            if let Some(rel_end) = line[start..].find(')') {
+                let raw = line[start..start + rel_end].trim();
+                let target = raw.split_whitespace().next().unwrap_or("");
+                if !target.is_empty() {
+                    out.push(target);
+                }
+                i = start + rel_end + 1;
+                continue;
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+fn check_markdown_links(root: &Path, findings: &mut Vec<String>) {
+    let mut md_files = Vec::new();
+    if let Ok(entries) = fs::read_dir(root) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_file() && p.extension().is_some_and(|ext| ext == "md") {
+                md_files.push(p);
+            }
+        }
+    }
+    collect_files(&root.join("docs"), ".md", &mut md_files);
+    collect_files(&root.join("spec"), ".md", &mut md_files);
+
+    for md in md_files {
+        let Ok(text) = fs::read_to_string(&md) else {
+            continue;
+        };
+        let Some(base_dir) = md.parent() else {
+            continue;
+        };
+        let rel = md.strip_prefix(root).unwrap_or(&md).display();
+        let mut in_fence = false;
+        for (idx, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("```") {
+                in_fence = !in_fence;
+                continue;
+            }
+            if in_fence {
+                continue;
+            }
+            for target in extract_markdown_links(line) {
+                if target.starts_with('#')
+                    || target.starts_with("http://")
+                    || target.starts_with("https://")
+                    || target.starts_with("mailto:")
+                    || target.starts_with("file://")
+                {
+                    continue;
+                }
+                let path_part = target.split('#').next().unwrap_or("");
+                if path_part.is_empty() {
+                    continue;
+                }
+                if !base_dir.join(path_part).exists() {
+                    findings.push(format!(
+                        "F7.7 {rel}:{}: Update or remove broken relative link `{target}` so docs never point at deleted files.",
+                        idx + 1
+                    ));
+                }
+            }
         }
     }
 }
@@ -279,9 +419,12 @@ fn print_rules() {
         ("F1.5", "Crates declare `[package.metadata.arch]` and `[lints] workspace = true`"),
         ("F2.12", "Domain/kit tests live outside `src/` (no inline `#[cfg(test)]`)"),
         ("F3.1", "No silent lint suppressions in domain/api/kit `src/`"),
+        ("F3.2", "No `#[deprecated]` backward-compatibility shims in `src/`"),
+        ("F3.3", "Public API surface in `src/lib.rs` stays within the minimal export budget"),
         ("F4.6", "Driven adapters declare `port = \"<ctx>::<Trait>\"`"),
         ("F5.3", "Scoped crates sync ambient-authority disallow lists in `clippy.toml`"),
-        ("F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"),
+        ("F7.6", "ADRs under `docs/adr/` are current (`Accepted`|`Proposed`) with `## Revisit When` and `## Trade-offs`"),
+        ("F7.7", "Relative Markdown links resolve to existing files on disk"),
     ];
     for (id, desc) in rules {
         println!("{id}\t{desc}");
@@ -305,6 +448,7 @@ fn main() -> ExitCode {
     let mut findings = Vec::new();
     check_crates(&root, &mut findings);
     check_adrs(&root, &mut findings);
+    check_markdown_links(&root, &mut findings);
 
     if findings.is_empty() {
         println!("checks ok");

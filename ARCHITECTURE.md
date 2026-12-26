@@ -66,16 +66,16 @@ Run `just check-list` in any project to print the **exact rules its checker enfo
 | **F1.3 / F1.5** | Zero compiler/linter warnings; explicit role metadata | All units |
 | **F2.1–F2.3** | Exhaustive sum-type matches; no panics/unchecked indexing/console output in core | `domain`, `api`, `core` |
 | **F2.9 / F2.12** | Domain stays synchronous; domain tests live outside `src/` | `domain`, `kit` |
-| **F3.1** | No silent lint suppressions in `domain`/`api` `src/` | `domain`, `api` |
+| **F3.1–F3.3** | No silent lint suppressions (`domain`/`api`); no deprecation shims; small public API budget | `domain`, `api`, `kit`, `app` |
 | **F4.1–F4.7** | Workspace dependency direction, domain dep allow-list, test deps isolated, port/quantum declarations | Workspace |
 | **F5.3** | Ambient host authority confined to `foundations/ambient.toml` (or Blood `caps`) | Scoped units |
-| **F7.4 / F7.6** | Negative fixtures prove custom checks; ADRs include a `## Trade-offs` table | Checks, `docs/adr/` |
+| **F7.4 / F7.6–F7.7** | Negative fixtures prove custom checks; ADRs are current (`Accepted`/`Proposed` only) with `## Revisit When` & `## Trade-offs`; no broken relative Markdown links | Checks, `docs/`, `spec/` |
 
 **Hill-climbable heuristics (not hard errors by default):** prefer small functions, avoid opaque boolean flags where a named enum is clearer, add property/model tests (`proptest`, `fast-check`, `Stateright`, `pkg/verify`) and mutation tests as domain complexity grows. Promote any heuristic into `checks` + a negative fixture the moment it prevents a real class of bugs.
 
 ## 5. Working Loop (Humans & Agents)
 
 1. **Work in small vertical slices:** Cut end-to-end (core + test + runnable wiring/demo) so behavior is observable early.
-2. **Test behavior first:** Test pure core logic directly in milliseconds; keep integration/harness tests focused on wiring.
+2. **Test behavior through a small public API:** Keep exports minimal and test only observable behavior through public entry points (`F2.12` external `tests/`). Favor a few high-signal story/invariant tests + 1 wiring smoke test over heavy internal unit tests.
 3. **Run `just check` after edits** and `just gate` before merging. Fix code or intentionally update the check—never suppress silently.
 4. **Stop and ask** when: requirements conflict, a new tier/dependency/public API break is needed, or fixing the same failure loops twice.

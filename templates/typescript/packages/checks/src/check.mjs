@@ -15,13 +15,16 @@ const ENFORCED_RULES = [
   ["F2.9", "Domain packages stay synchronous (no async/await/Promise)"],
   ["F2.12", "Domain/kit tests live outside `src/` (in `tests/`)"],
   ["F3.1", "No silent lint/type suppressions in domain/api/kit `src/`"],
+  ["F3.2", "No `@deprecated` backward-compatibility shims in `src/`"],
+  ["F3.3", "Public API surface in `src/index.ts` stays within the minimal export budget"],
   ["F4.1", "Workspace dependencies obey the role matrix"],
   ["F4.2", "External domain/api/kit deps are allow-listed in `foundations/domain-deps.txt`"],
   ["F4.4", "Testing packages stay in `devDependencies`"],
   ["F4.6", "Driven adapters declare `arch.port` (and `arch.calls` when calling another app)"],
   ["F4.7", "Synchronous cross-context calls stay inside one entry quantum"],
   ["F5.3", "Ambient host authority is granted in `foundations/ambient.toml`"],
-  ["F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"],
+  ["F7.6", "ADRs under `docs/adr/` are current (`Accepted`|`Proposed`) with `## Revisit When` and `## Trade-offs`"],
+  ["F7.7", "Relative Markdown links resolve to existing files on disk"],
 ]
 
 if (process.argv.includes("--list")) {
@@ -205,6 +208,27 @@ for (const [, unit] of packages) {
     }
   }
 
+  if (["domain", "api", "kit", "app"].includes(role)) {
+    const indexFile = path.join(srcDir, "index.ts")
+    if (fs.existsSync(indexFile)) {
+      const limit = typeof arch.maxExports === "number" ? arch.maxExports : 12
+      let count = 0
+      for (const rawLine of fs.readFileSync(indexFile, "utf8").split(/\r?\n/)) {
+        const t = rawLine.trimStart()
+        if (!t.startsWith("export ")) continue
+        const brace = t.match(/^export\s+(?:type\s+)?\{([^}]*)\}/)
+        if (brace) {
+          count += brace[1].split(",").map((s) => s.trim()).filter(Boolean).length
+        } else {
+          count += 1
+        }
+      }
+      if (count > limit) {
+        fail("F3.3", indexFile, `Public API exceeds limit (${count} > ${limit}); keep internals unexported and expose only a minimal public boundary.`)
+      }
+    }
+  }
+
   const srcFiles = walkFiles(srcDir, (_, n) => /\.[cm]?[jt]sx?$/.test(n))
   for (const srcFile of srcFiles) {
     const lines = fs.readFileSync(srcFile, "utf8").split(/\r?\n/)
@@ -213,12 +237,13 @@ for (const [, unit] of packages) {
     lines.forEach((line, idx) => {
       const loc = `${relSrc}:${idx + 1}`
       const trimmed = line.trim()
-      if (trimmed.startsWith("//") || trimmed.startsWith("*")) {
-        if ((role === "domain" || role === "api" || role === "kit")) {
-          if (/@ts-ignore|@ts-expect-error|eslint-disable/.test(line)) {
-            fail("F3.1", loc, "Remove type/lint suppression from domain/api src/.")
-          } else if (/biome-ignore/.test(line) && !/noDeprecated:\s*F11\.1:\s*until\s+\d{4}-\d{2}-\d{2}/.test(line)) {
-            fail("F3.1", loc, "Remove biome-ignore from domain/api src/ (only F11.1 dated noDeprecated is permitted).")
+      if (role !== "checks" && /@deprecated\b/.test(line)) {
+        fail("F3.2", loc, "Refactor all callers and delete obsolete symbols instead of marking them `@deprecated`.")
+      }
+      if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) {
+        if (role === "domain" || role === "api" || role === "kit") {
+          if (/@ts-ignore|@ts-expect-error|eslint-disable|biome-ignore/.test(line)) {
+            fail("F3.1", loc, "Remove type/lint suppression from domain/api/kit src/.")
           }
         }
         return
@@ -269,13 +294,51 @@ for (const [, unit] of packages) {
   }
 }
 
-// 4. Check F7.6: ADRs must contain a `## Trade-offs` table
+// 4. Check F7.6: current-only ADRs (`Accepted` | `Proposed`) with `## Revisit When` and `## Trade-offs`
 const adrDir = path.join(ROOT, "docs", "adr")
 for (const adrFile of walkFiles(adrDir, (_, n) => /^D\d+-.*\.md$/.test(n))) {
   const text = fs.readFileSync(adrFile, "utf8")
-  if (!/^##\s+Trade-offs\b/m.test(text) || !/\|\s*Characteristic\s*\|\s*Effect\s*\|\s*Why\s*\|/i.test(text)) {
-    fail("F7.6", adrFile, "Add a `## Trade-offs` table with columns `Characteristic | Effect | Why` referencing spec AC<N> IDs.")
+  if (!/^-\s+\*\*Status:\*\*\s*(Accepted|Proposed)\b/m.test(text)) {
+    fail("F7.6", adrFile, "Set `- **Status:** Accepted` or `Proposed` (delete obsolete ADRs instead of Superseded/Deprecated; git holds history).")
   }
+  if (!/^##\s+Revisit When\b/m.test(text)) {
+    fail("F7.6", adrFile, "Add a `## Revisit When` section naming falsification triggers.")
+  }
+  if (!/^##\s+Trade-offs\b/m.test(text) || !/^\|\s*:?-{3,}:?\s*\|/m.test(text)) {
+    fail("F7.6", adrFile, "Add a `## Trade-offs` section with a Markdown comparison table.")
+  }
+}
+
+// 5. Check F7.7: relative Markdown links resolve to existing files on disk
+const rootMd = fs.existsSync(ROOT)
+  ? fs.readdirSync(ROOT, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(".md")).map((e) => path.join(ROOT, e.name))
+  : []
+const mdFiles = [
+  ...rootMd,
+  ...walkFiles(path.join(ROOT, "docs"), (_, n) => n.endsWith(".md")),
+  ...walkFiles(path.join(ROOT, "spec"), (_, n) => n.endsWith(".md")),
+]
+const MD_LINK_RE = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
+for (const mdFile of mdFiles) {
+  const lines = fs.readFileSync(mdFile, "utf8").split(/\r?\n/)
+  let inFence = false
+  lines.forEach((line, idx) => {
+    if (line.trimStart().startsWith("```")) {
+      inFence = !inFence
+      return
+    }
+    if (inFence) return
+    const stripped = line.replace(/`[^`]*`/g, "")
+    for (const m of stripped.matchAll(MD_LINK_RE)) {
+      const target = m[1]
+      if (/^(#|https?:\/\/|mailto:|file:\/\/)/.test(target)) continue
+      const pathPart = target.split("#")[0]
+      if (!pathPart) continue
+      if (!fs.existsSync(path.resolve(path.dirname(mdFile), pathPart))) {
+        fail("F7.7", `${path.relative(ROOT, mdFile)}:${idx + 1}`, `Update or remove broken relative link "${target}" so docs never point at deleted files.`)
+      }
+    }
+  })
 }
 
 if (findings.length > 0) {
