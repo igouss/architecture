@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install arch-check
-        uses: igouss/arch-check@v0.3.0
+        uses: igouss/arch-check@v0.4.0
         with:
           run: check .
       - name: Verify Rust template and fixtures
