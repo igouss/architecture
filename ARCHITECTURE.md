@@ -5,7 +5,7 @@ A high-level, hill-climbable guide for building maintainable software with human
 ## Philosophy
 
 1. **Start small; escalate at the last responsible moment.** Never pay distributed-system ceremony early.
-2. **Tools enforce laws; docs stay high-level and open.** Never repeat code, configs, or implementation literals in prose (`F7.9`). Promote a constraint into a checker + negative fixture (`F7.4`) only when it prevents real bugs.
+2. **Tools enforce laws on code; docs stay high-level and open.** Never repeat code, configs, or implementation literals in prose. Promote a code constraint into a checker + negative fixture (`F7.4`) only when it prevents real bugs.
 3. **Retire rules deliberately.** Relax or delete checks that fight reality instead of working around them.
 4. **Precedence:** If a checker and prose disagree, stop and reconcile—never silently suppress.
 
@@ -32,7 +32,7 @@ Adopt only when multi-process durability or rolling upgrades require them: trans
 
 ## 4. Machine-Checked Rules vs. Heuristics
 
-[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language rules (`F1.1`–`F7.9`) alongside each language's native compiler/linter. Run `arch-check list` to print the exact active rules and enforcement layers—do not mirror rule tables or lint flags in prose.
+[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language source-code rules (`F1.1`–`F5.3`, `F7.4`) alongside each language's native compiler/linter. Run `arch-check list` to print the exact active rules and enforcement layers—do not mirror rule tables or lint flags in prose.
 
 **Heuristics (opt-in, not hard errors):** small functions, named enums over opaque booleans, property/model/mutation testing as domain complexity grows.
 

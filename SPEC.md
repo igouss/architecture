@@ -4,9 +4,9 @@ A product spec lives in `spec/` and states **what** to build and **why**—high-
 
 ## Rules of Thumb
 
-- **Observable outcomes:** Name concrete replies, rejections, query results, or effects—never vague goals or implementation details (`F7.9`).
+- **Observable outcomes:** Name concrete replies, rejections, query results, or effects—never vague goals or implementation details.
 - **Stories over prose:** Every requirement should support a clear *Given / When / Then* behavior check.
-- **Stable IDs (`REQ-001`, `INV-1`, `P1`, `S1`, `D1`, `Q1`):** Reference them in tests (`covers: REQ-001, P1`) so behavior stays traceable (`F7.5`, `F7.8`).
+- **Stable IDs (`REQ-001`, `INV-1`, `P1`, `S1`, `D1`, `Q1`):** Reference them in tests (`covers: REQ-001, P1`) so behavior stays traceable.
 - **Separate decided from open:** Implement decided items; never silently settle open questions (`Q*`).
 
 ## Template (`spec/README.md` or `spec/<area>.md`)

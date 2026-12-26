@@ -5,5 +5,5 @@ Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to Blood (`workspace.blood`, `pack
 > **Pre-alpha note:** Blood is pre-release; do not rely on unaudited crypto/TLS packages for production security boundaries without an ADR.
 
 - **Tier 0 / 1+:** Pure package (`caps: []`, no `needs`) + thin `entry` at Tier 0; `workspace.blood` + `foundations/arch.toml` + `blood-lint.json` at Tier 1+.
-- **Guardrails:** Compiler-enforced pure core (`F1.1`), explicit `fails` on `decide` (none on `apply`), ambient `caps` confined to `foundations/ambient.toml` and `workspace.blood` `grants` (`F5.3`), deterministic collections (`std.OrderedMap`), external tests in `tests/` with `/// covers: <ID>` (`F2.12`, `F7.5`). Run `arch-check list --lang blood` for active checks.
+- **Guardrails:** Compiler-enforced pure core (`F1.1`), explicit `fails` on `decide` (none on `apply`), ambient `caps` confined to `foundations/ambient.toml` and `workspace.blood` `grants` (`F5.3`), deterministic collections (`std.OrderedMap`), external tests in `tests/` with `/// covers: <ID>` (`F2.12`). Run `arch-check list --lang blood` for active checks.
 - **Escalation tools (opt-in):** `pkg/verify` property tests, seeded VM replay, `Model<S, A>` model checking, `@budget` + `blood bench`.
