@@ -1,0 +1,11 @@
+pre-commit:
+  piped: true
+  jobs:
+    - name: check
+      run: just check
+
+pre-push:
+  piped: true
+  jobs:
+    - name: gate
+      run: just gate
