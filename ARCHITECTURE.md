@@ -1,11 +1,11 @@
 # Architecture
 
-A high-level, hill-climbable guide for building maintainable software with humans and AI agents across **Rust**, **TypeScript**, and **Blood**.
+A high-level, hill-climbable guide for building maintainable software with humans and AI agents across **Rust** and **TypeScript**.
 
 ## Philosophy
 
 1. **Start small; escalate at the last responsible moment.** Never pay distributed-system ceremony early.
-2. **Tools enforce laws on code; docs stay high-level and open.** Never repeat code, configs, or mechanical rules in prose. Promote a code constraint into a checker + negative fixture only when it prevents real bugs.
+2. **Tools enforce laws on code; docs stay high-level and open.** Never repeat code, configs, or mechanical rules in prose. Promote a code constraint into a checker only when it prevents real bugs.
 3. **Retire rules deliberately.** Relax or delete checks that fight reality instead of working around them.
 4. **Precedence:** If a checker and prose disagree, stop and reconcile—never silently suppress.
 
@@ -24,7 +24,6 @@ Pick the lowest tier that fits (record it in `AGENTS.md`) and promote only when 
 - **Functional Core / Imperative Shell:** Keep domain logic deterministic, synchronous, and hostless; push I/O, time, randomness, secrets, and framework wiring to `entry/` and adapters.
 - **Decider shape (stateful domains):** `initial() -> State`, `decide(state, cmd, env) -> Ok({ facts, requests, reply }) | Rejected`, `apply(state, fact) -> Applied | Impossible`. Saved state is the source of truth (no event sourcing by default).
 - **Failure separation:** Malformed inputs fail at boundary parsing; business-rule violations return typed `Rejection`s; programming errors are made unrepresentable; outbound failures use typed port errors (`transient` / `permanent` / `refused`).
-- **Epistemic attestation (`kit`):** Separate observed facts from claims along the claim-strength lattice (`benchmark < slo < statistical < bounded_model < proof < invariant`), bind evidence to canonical `igouss/hashid` targets, and fail closed on incomplete coverage, non-valid sources, fake replay claims, or idempotency payload conflicts.
 - **Ports & twins (Tier 1+):** Declare outbound capabilities as interfaces with in-memory twins so tests and simulations run offline. Only `entry/` holds ambient authority.
 
 ## 3. Tier 2 Escalations (Opt-In)

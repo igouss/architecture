@@ -1,8 +1,0 @@
-# Language Profile: Blood
-
-Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to Blood (`workspace.blood`, `package.blood`, compiler-enforced `caps`/`Grant`, algebraic `needs`/`fails`, `service`/`layer`/`provide`). Exact configs and `justfile` recipes live in `templates/blood/`.
-
-> **Pre-alpha note:** Blood is pre-release; do not rely on unaudited crypto/TLS packages for production security boundaries without an ADR.
-
-- **Tier 0 / 1+:** Pure package (`caps: []`, no `needs`) + thin `entry` at Tier 0; `workspace.blood` + `foundations/arch.toml` + `blood-lint.json` at Tier 1+.
-- **Escalation tools (opt-in):** `pkg/verify` property tests, seeded VM replay, `Model<S, A>` model checking, `@budget` + `blood bench`.

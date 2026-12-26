@@ -1,3 +1,0 @@
-# Allowed crates in domain and api dependency trees (`arch::unlisted_domain_dep`)
-serde
-serde_derive

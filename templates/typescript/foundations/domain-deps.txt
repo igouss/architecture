@@ -1,2 +1,0 @@
-# Allowed external dependencies for domain and api packages (`arch::unlisted_domain_dep`)
-effect

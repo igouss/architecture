@@ -1,8 +1,0 @@
-# Workspace unit role registry for Blood (`arch::missing_unit_metadata`, `arch::dependencies`, `arch::boundaries`)
-# Verified 1-to-1 against workspace.blood and each package.blood by `arch-check`.
-
-[[unit]]
-name = "kit"
-path = "packages/kit"
-role = "kit"
-caps = []

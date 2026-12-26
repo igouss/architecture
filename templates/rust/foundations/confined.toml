@@ -1,4 +1,0 @@
-# Vendor crates confined to a single driven adapter (`arch::leaked_confined_dep`)
-# [[confined]]
-# pattern = "sqlx*"
-# adapter = "crates/adapters/driven/pg-store"

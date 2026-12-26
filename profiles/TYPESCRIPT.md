@@ -1,6 +1,6 @@
 # Language Profile: TypeScript
 
-Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to TypeScript (`pnpm`, strict `tsc`, `biome`, Effect & Effect UI). Exact compiler/linter configs and `justfile` recipes live in `templates/typescript/`.
+Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to TypeScript (`pnpm`, strict `tsc`, `biome`, Effect & Effect UI).
 
 - **Upstream sources (never guess APIs):** Inspect vendored `repos/effect/` (`LLMS.md`, `ai-docs/src/90_ui/`) or `~/.pi/agent/repos/{effect,three}/` before coding; never import app code from `repos/`.
 - **Tier 0 / 1+:** Pure synchronous core module(s) + thin shell at Tier 0; `pnpm` workspace packages under `packages/` declaring `"arch": { "role": "<role>" }` at Tier 1+.

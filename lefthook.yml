@@ -1,46 +1,11 @@
 pre-commit:
   piped: true
   jobs:
-    - name: arch-check-root
-      run: arch-check check .
-    - name: verify-rust-template
-      run: |
-        cd templates/rust
-        cargo clippy --workspace --all-targets -- -D warnings
-        arch-check check .
-        arch-check fixtures tests/fixtures/foundations
-    - name: verify-typescript-template
-      run: |
-        cd templates/typescript
-        arch-check check .
-        arch-check fixtures tests/fixtures/foundations
-        node --test packages/kit/tests/*.test.ts
-    - name: verify-blood-template
-      run: |
-        cd templates/blood
-        arch-check check .
-        arch-check fixtures tests/fixtures/foundations
+    - name: check
+      run: just check
 
 pre-push:
   piped: true
   jobs:
-    - name: arch-check-root
-      run: arch-check check .
-    - name: verify-rust-template
-      run: |
-        cd templates/rust
-        cargo clippy --workspace --all-targets -- -D warnings
-        cargo test --workspace
-        arch-check check .
-        arch-check fixtures tests/fixtures/foundations
-    - name: verify-typescript-template
-      run: |
-        cd templates/typescript
-        arch-check check .
-        arch-check fixtures tests/fixtures/foundations
-        node --test packages/kit/tests/*.test.ts
-    - name: verify-blood-template
-      run: |
-        cd templates/blood
-        arch-check check .
-        arch-check fixtures tests/fixtures/foundations
+    - name: check
+      run: just check
