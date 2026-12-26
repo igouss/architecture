@@ -12,14 +12,20 @@ export interface ParsedHashId {
 const isAsciiLower = (code: number): boolean => code >= 97 && code <= 122
 const isAsciiDigit = (code: number): boolean => code >= 48 && code <= 57
 
+const CHAR_UNDERSCORE = 95
+const CHAR_HYPHEN = 45
+const CHAR_DOT = 46
+const CHAR_COLON = 58
+const CHAR_HASH = 35
+
 const isPrefixChar = (code: number): boolean =>
   isAsciiLower(code) ||
   isAsciiDigit(code) ||
-  code === 95 || // _
-  code === 45 || // -
-  code === 46 || // .
-  code === 58 || // :
-  code === 35 // #
+  code === CHAR_UNDERSCORE ||
+  code === CHAR_HYPHEN ||
+  code === CHAR_DOT ||
+  code === CHAR_COLON ||
+  code === CHAR_HASH
 
 const isBase36Char = (code: number): boolean => isAsciiLower(code) || isAsciiDigit(code)
 
