@@ -21,7 +21,7 @@ gate: check
     cargo test --workspace
     cargo deny check
 
-# Regenerate per-crate clippy.toml ambient-authority disallow lists (F5.3)
+# Regenerate per-crate clippy.toml ambient-authority disallow lists (`arch::ungranted_ambient_authority`)
 ambient:
     arch-check ambient .
 

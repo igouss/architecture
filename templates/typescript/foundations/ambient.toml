@@ -1,4 +1,4 @@
-# Ambient authority grants for TypeScript packages (Foundations F5.3)
+# Ambient authority grants for TypeScript packages (`arch::ungranted_ambient_authority`)
 # Scoped roles: kit, kit-ports, api, domain, ports, app, adapter-driven, adapter-driving
 
 [[authority]]

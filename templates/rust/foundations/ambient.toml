@@ -1,4 +1,4 @@
-# Ambient authority grants for Rust crates (Foundations F5.3)
+# Ambient authority grants for Rust crates (`arch::ungranted_ambient_authority`)
 # `just ambient` generates per-crate clippy.toml disallowed-methods / disallowed-types.
 
 [[authority]]

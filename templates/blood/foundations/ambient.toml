@@ -1,4 +1,4 @@
-# Ambient capability grants for Blood packages (Foundations F5.3)
+# Ambient capability grants for Blood packages (`arch::ungranted_ambient_authority`)
 # Mirrors Blood's compiler-enforced package.blood `caps` & workspace.blood `grants`.
 
 [[authority]]

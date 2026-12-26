@@ -1,4 +1,4 @@
-# Model-checking exploration bounds (Foundations F8.7)
+# Model-checking exploration bounds
 [relay]
 max_depth = 12
 max_states = 50000

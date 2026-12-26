@@ -5,7 +5,7 @@ A high-level, hill-climbable guide for building maintainable software with human
 ## Philosophy
 
 1. **Start small; escalate at the last responsible moment.** Never pay distributed-system ceremony early.
-2. **Tools enforce laws on code; docs stay high-level and open.** Never repeat code, configs, or implementation literals in prose. Promote a code constraint into a checker + negative fixture (`F7.4`) only when it prevents real bugs.
+2. **Tools enforce laws on code; docs stay high-level and open.** Never repeat code, configs, or implementation literals in prose. Promote a code constraint into a checker + negative fixture (`arch::missing_negative_fixture`) only when it prevents real bugs.
 3. **Retire rules deliberately.** Relax or delete checks that fight reality instead of working around them.
 4. **Precedence:** If a checker and prose disagree, stop and reconcile—never silently suppress.
 
@@ -30,15 +30,15 @@ Pick the lowest tier that fits (record it in `AGENTS.md`) and promote only when 
 
 Adopt only when multi-process durability or rolling upgrades require them: transactional outbox + idempotent relay; write escalation (`aggregate → coordinator → compensating saga`); additive contract evolution with versioned stored-state DTOs; bounded edge timeouts, bulkheads, circuit breakers, and request-size limits.
 
-## 4. Machine-Checked Rules vs. Heuristics
+## 4. Machine-Checked Lints vs. Heuristics
 
-[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language source-code lints (see [`ARCH-CHECK-MAPPING.md`](ARCH-CHECK-MAPPING.md) for the `F#.#` → `arch::<lint>` mapping) alongside each language's native compiler/linter. Run `arch-check list` or `arch-check explain <lint>` to inspect active lints and enforcement layers—do not mirror lint tables or flags in prose.
+[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language source-code lints (`arch::<lint>`) alongside each language's native compiler/linter (`compiler::<rule>`). See [`ARCH-CHECK-MAPPING.md`](ARCH-CHECK-MAPPING.md) for the enforcement breakdown, or run `arch-check list` / `arch-check explain <lint>` directly—do not mirror lint tables or flags in prose.
 
 **Heuristics (opt-in, not hard errors):** small functions, named enums over opaque booleans, property/model/mutation testing as domain complexity grows.
 
 ## 5. Working Loop
 
 1. Deliver in small vertical slices (core + behavior tests + runnable wiring).
-2. Keep public APIs minimal and test observable behavior through public entry points (`F2.12`, `F3.3`).
+2. Keep public APIs minimal and test observable behavior through public entry points (`arch::inline_core_tests`, `arch::excessive_public_api`).
 3. Run `just check` after edits and `just gate` before merging.
 4. Stop and ask when requirements conflict, a tier/API break is needed, or a failure repeats.

@@ -6,8 +6,8 @@ A product spec lives in `spec/` and states **what** to build and **why**—high-
 
 - **Observable outcomes:** Name concrete replies, rejections, query results, or effects—never vague goals or implementation details.
 - **Stories over prose:** Every requirement should support a clear *Given / When / Then* behavior check.
-- **Stable IDs (`REQ-001`, `INV-1`, `P1`, `S1`, `D1`, `Q1`):** Reference them in tests (`covers: REQ-001, P1`) so behavior stays traceable.
-- **Separate decided from open:** Implement decided items; never silently settle open questions (`Q*`).
+- **Semantic, order-free IDs:** Use self-describing handles instead of arbitrary numbers—`req:<area>.<behavior>`, `inv:<area>.<guarantee>`, `prop:<area>.<property>`, `slice:<name>`, `adr:<slug>` (`docs/adr/<slug>.md`), and `q:<topic>`. Reference them in tests (`covers: req:<area>.<behavior>`) so behavior stays traceable. *(For large, multi-agent-minted `.req.md` corpora, use `req` + `hashid`.)*
+- **Separate decided from open:** Implement decided items; never silently settle open questions (`q:*`).
 
 ## Template (`spec/README.md` or `spec/<area>.md`)
 
@@ -21,24 +21,24 @@ Tier: 0 | 1 | 2 · Language(s): Rust | TypeScript | Blood
 - **Terms:** `Term` = domain meaning.
 
 ## 2. Domain Model (Tier 1+)
-- **Contexts / Aggregates:** lifecycle states and invariants (`INV-*`).
+- **Contexts / Aggregates:** lifecycle states and invariants (`inv:*`).
 - **Commands:** `Command` → `Facts` | `Rejections` | `Reply`.
 - **Ports:** outbound capability boundaries and failure classes (`transient` / `permanent` / `refused`).
 
 ## 3. Requirements & Stories
-- **`REQ-001`** <trigger and observable outcome>.
+- **`req:<area>.<behavior>`** <trigger and observable outcome>.
 
 ## 4. Invariants & Properties
-- **`INV-1`** <invariant always true of state>.
-- **`P1`** (`invariant` | `round-trip` | `model` | `facts-apply`, covers `REQ-001, INV-1`): <property>.
+- **`inv:<area>.<guarantee>`** <invariant always true of state>.
+- **`prop:<area>.<property>`** (`invariant` | `round-trip` | `model` | `facts-apply`, covers `req:<area>.<behavior>, inv:<area>.<guarantee>`): <property>.
 
 ## 5. Slices
 | Slice | Goal | Covers | Verification | Status |
 | --- | --- | --- | --- | --- |
-| **`S1`** | Walking skeleton | `REQ-001`, `P1` | `just check` | `planned` |
+| **`slice:<name>`** | Walking skeleton | `req:<area>.<behavior>`, `prop:<area>.<property>` | `just check` | `planned` |
 
 ## 6. Decisions, Open Questions & Non-Goals
-- `D1` (`docs/adr/D1-title.md`): Decision + trade-offs.
-- `Q1`: Open question + options (do not guess).
+- `adr:<slug>` (`docs/adr/<slug>.md`): Decision + trade-offs.
+- `q:<topic>`: Open question + options (do not guess).
 - **Non-goals:** Explicitly out of scope.
 ```

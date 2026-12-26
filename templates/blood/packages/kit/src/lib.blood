@@ -1,10 +1,10 @@
-/// Error returned when a bounded string or collection exceeds its declared maximum (F2.14).
+/// Error returned when a bounded string or collection exceeds its declared maximum.
 @derive(Copy, Eq, Show)
 pub enum LimitExceeded {
     TooLong { max: u64, actual: u64 },
 }
 
-/// UTF-8 byte-bounded string (F2.7, F2.14).
+/// UTF-8 byte-bounded string.
 pub struct BoundedString {
     priv inner: str,
     priv max_bytes: u64,
@@ -28,7 +28,7 @@ impl BoundedString {
     }
 }
 
-/// Bounded sequence (F2.7, F2.14).
+/// Bounded sequence.
 pub struct BoundedVec<T> {
     priv items: Vec<T>,
     priv max_len: u64,
@@ -52,7 +52,7 @@ impl<T> BoundedVec<T> {
     }
 }
 
-/// Bounded deterministic map backed by `std.OrderedMap` (F2.6, F2.7, F2.14).
+/// Bounded deterministic map backed by `std.OrderedMap`.
 pub struct BoundedMap<K, V> {
     priv entries: std.OrderedMap<K, V>,
     priv max_len: u64,
@@ -75,7 +75,7 @@ pub enum Applied<S> {
     Impossible(S),
 }
 
-/// Output of a successful `decide` call (Architecture §2.1, F2.14).
+/// Output of a successful `decide` call.
 pub struct Outcome<Fact, Request, Reply> {
     pub facts: BoundedVec<Fact>,
     pub requests: BoundedVec<Request>,

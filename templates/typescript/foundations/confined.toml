@@ -1,4 +1,4 @@
-# Vendor packages confined to a single driven adapter (Foundations F4.5)
+# Vendor packages confined to a single driven adapter (`arch::leaked_confined_dep`)
 # [[confined]]
 # pattern = "@aws-sdk/*"
 # adapter = "packages/adapters/driven/aws-s3"

@@ -1,4 +1,4 @@
-# Workspace unit role registry for Blood (Foundations F1.5, F4.1, F4.6, F4.7)
+# Workspace unit role registry for Blood (`arch::missing_unit_metadata`, `arch::dependencies`, `arch::boundaries`)
 # Verified 1-to-1 against workspace.blood and each package.blood by `arch-check`.
 
 [[unit]]
