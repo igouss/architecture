@@ -1,4 +1,5 @@
 use alloc::collections::BTreeSet;
+use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
@@ -7,6 +8,74 @@ pub const EVIDENCE_OUTCOME_SCHEMA: &str = "igouss.evidence_outcome.v1";
 
 /// Schema version for read-only pre-flight environment attestations.
 pub const ENVIRONMENT_ATTESTATION_SCHEMA: &str = "igouss.environment_attestation.v1";
+
+/// Expected TOON projection format emitted by `igouss/req`.
+pub const REQ_TOON_FORMAT: u32 = 3;
+
+/// Parsed `igouss/hashid` identifier obeying `GR-1`..`GR-7`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedHashId {
+    pub prefix: String,
+    pub hash: String,
+    pub child_path: Vec<u32>,
+    pub canonical: String,
+}
+
+fn is_prefix_byte(byte: u8) -> bool {
+    byte.is_ascii_lowercase()
+        || byte.is_ascii_digit()
+        || matches!(byte, b'_' | b'-' | b'.' | b':' | b'#')
+}
+
+fn is_base36_byte(byte: u8) -> bool {
+    byte.is_ascii_lowercase() || byte.is_ascii_digit()
+}
+
+/// Strictly parses an `igouss/hashid` (`prefix "-" hash [ "." segment *( "." segment ) ]`).
+/// Splits on the **last** `-` (`GR-2`) and canonicalizes child segments without leading zeros (`GR-6`).
+pub fn parse_hashid(raw: &str) -> Option<ParsedHashId> {
+    let (prefix, rest) = raw.rsplit_once('-')?;
+    if prefix.is_empty() || prefix.len() > 64 || !prefix.bytes().all(is_prefix_byte) {
+        return None;
+    }
+
+    let (hash, child_raw) = match rest.split_once('.') {
+        Some((h, tail)) => (h, Some(tail)),
+        None => (rest, None),
+    };
+    if hash.is_empty() || hash.len() > 40 || !hash.bytes().all(is_base36_byte) {
+        return None;
+    }
+
+    let mut child_path = Vec::new();
+    if let Some(tail) = child_raw {
+        for seg in tail.split('.') {
+            if seg.is_empty() || seg.len() > 10 || !seg.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let num: u32 = seg.parse().ok()?;
+            child_path.push(num);
+        }
+    }
+
+    let mut canonical = format!("{prefix}-{hash}");
+    for seg in &child_path {
+        canonical.push('.');
+        canonical.push_str(&seg.to_string());
+    }
+
+    Some(ParsedHashId {
+        prefix: prefix.to_string(),
+        hash: hash.to_string(),
+        child_path,
+        canonical,
+    })
+}
+
+/// Returns `true` iff `raw` satisfies `igouss/hashid` grammar (`GR-1`..`GR-7`).
+pub fn is_valid_hashid(raw: &str) -> bool {
+    parse_hashid(raw).is_some()
+}
 
 /// Ordered epistemic claim-strength lattice (`invariant > proof > bounded_model > statistical > slo > benchmark`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -131,6 +200,7 @@ pub enum SourceValidity {
 /// Stable provenance identity binding an execution or verification run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunIdentity {
+    /// Content-addressed `hashid` for this run (e.g. `run-gate-3f9k`).
     pub run_id: String,
     pub repo: String,
     pub git_rev: String,
@@ -150,6 +220,7 @@ pub struct EvidenceOutcomeInput {
     pub claimed_class: ClaimClass,
     pub evidence_class: ClaimClass,
     pub evidence_levels: Vec<EvidenceLevel>,
+    /// Covered `igouss/hashid` addresses from `requirements.toon`.
     pub covers: Vec<String>,
     pub run_identity: RunIdentity,
     pub incomplete_coverage_reasons: Vec<String>,
@@ -159,11 +230,11 @@ pub struct EvidenceOutcomeInput {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvidenceViolation {
-    EmptyRunId,
+    InvalidRunId(String),
     EmptyRepo,
     EmptyGitRev,
     EmptyIdempotencyKey,
-    InvalidSpecId(String),
+    InvalidHashId(String),
     ClaimUpgradeForbidden(ClaimLatticeViolation),
     CompleteCoverageWithIncompleteReasons,
     ReplayableWithAbsenceOnlyClasses,
@@ -193,53 +264,15 @@ impl TypedEvidenceOutcome {
     }
 }
 
-fn is_ascii_upper_or_digit(byte: u8) -> bool {
-    byte.is_ascii_uppercase() || byte.is_ascii_digit()
-}
-
-/// Validates stable spec IDs: `<PREFIX>-<NUM|TOKEN>` (e.g. `REQ-001`, `INV-WSP-1`, `KIT-001`) or `P<N>`, `S<N>`, `D<N>`.
-pub fn is_valid_spec_id(id: &str) -> bool {
-    let bytes = id.as_bytes();
-    let Some(first) = bytes.first().copied() else {
-        return false;
-    };
-    if !first.is_ascii_uppercase() {
-        return false;
-    }
-
-    // Short form: P1, S12, D9
-    if matches!(first, b'P' | b'S' | b'D')
-        && bytes.len() >= 2
-        && bytes.iter().skip(1).all(|b| b.is_ascii_digit())
-    {
-        return true;
-    }
-
-    // Prefixed form: REQ-001, INV-1, INV-WSP-1, WSP-002
-    let mut parts = id.split('-');
-    let Some(prefix) = parts.next() else {
-        return false;
-    };
-    if prefix.len() < 2 || !prefix.bytes().all(|b| b.is_ascii_uppercase()) {
-        return false;
-    }
-    let mut count = 0_usize;
-    for part in parts {
-        if part.is_empty() || !part.bytes().all(is_ascii_upper_or_digit) {
-            return false;
-        }
-        count = count.saturating_add(1);
-    }
-    count >= 1
-}
-
 /// Pure smart constructor that enforces fail-closed epistemic invariants and derives `verified`.
 pub fn evaluate_evidence_outcome(
-    input: EvidenceOutcomeInput,
+    mut input: EvidenceOutcomeInput,
 ) -> Result<TypedEvidenceOutcome, EvidenceViolation> {
-    if input.run_identity.run_id.trim().is_empty() {
-        return Err(EvidenceViolation::EmptyRunId);
-    }
+    let Some(parsed_run_id) = parse_hashid(&input.run_identity.run_id) else {
+        return Err(EvidenceViolation::InvalidRunId(input.run_identity.run_id));
+    };
+    input.run_identity.run_id = parsed_run_id.canonical;
+
     if input.run_identity.repo.trim().is_empty() {
         return Err(EvidenceViolation::EmptyRepo);
     }
@@ -262,11 +295,11 @@ pub fn evaluate_evidence_outcome(
     }
 
     let mut unique_covers = BTreeSet::new();
-    for spec_id in &input.covers {
-        if !is_valid_spec_id(spec_id) {
-            return Err(EvidenceViolation::InvalidSpecId(spec_id.clone()));
-        }
-        unique_covers.insert(spec_id.clone());
+    for raw_id in &input.covers {
+        let Some(parsed) = parse_hashid(raw_id) else {
+            return Err(EvidenceViolation::InvalidHashId(raw_id.clone()));
+        };
+        unique_covers.insert(parsed.canonical);
     }
 
     let mut unique_levels = BTreeSet::new();
@@ -357,10 +390,7 @@ pub fn evaluate_environment_readiness(
     for entry in entries {
         match entry.authority {
             AuthorityLevel::Authoritative | AuthorityLevel::Advisory => {}
-            AuthorityLevel::Degraded | AuthorityLevel::Stale => {
-                degraded.insert(entry.source.clone());
-            }
-            AuthorityLevel::Unavailable => {
+            AuthorityLevel::Degraded | AuthorityLevel::Stale | AuthorityLevel::Unavailable => {
                 degraded.insert(entry.source.clone());
             }
             AuthorityLevel::Contradicted => {

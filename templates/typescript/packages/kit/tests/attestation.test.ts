@@ -4,8 +4,9 @@ import {
   checkIdempotency,
   evaluateEnvironmentReadiness,
   evaluateEvidenceOutcome,
-  isValidSpecId,
+  isValidHashId,
   mayJustify,
+  parseHashId,
   type EvidenceOutcomeInput,
 } from "../src/attestation.ts"
 
@@ -17,9 +18,9 @@ const sampleVerifiedInput = (): EvidenceOutcomeInput => ({
   claimedClass: "bounded_model",
   evidenceClass: "proof",
   evidenceLevels: ["E2", "E1"],
-  covers: ["INV-1", "REQ-001", "P1"],
+  covers: ["req-order-8cda.01", "inv-kit-3f9k", "req-order-8cda"],
   runIdentity: {
-    runId: "run-001",
+    runId: "run-gate-3f9k",
     repo: "igouss/architecture",
     gitRev: "abc1234",
     changeId: "kzvsqwtr",
@@ -32,7 +33,24 @@ const sampleVerifiedInput = (): EvidenceOutcomeInput => ({
   passiveReadOnly: false,
 })
 
-/** covers: KIT-004 */
+/** covers: kit-attest-8cda */
+test("hashid grammar obeys GR-1 through GR-7", () => {
+  const parsed = parseHashId("bead-me-up-3e9.01.2")
+  assert.deepEqual(parsed, {
+    prefix: "bead-me-up",
+    hash: "3e9",
+    childPath: [1, 2],
+    canonical: "bead-me-up-3e9.1.2",
+  })
+
+  assert.equal(isValidHashId("req-order-8cda"), true)
+  assert.equal(isValidHashId("external:jira-123"), true)
+  assert.equal(isValidHashId("REQ-001"), false)
+  assert.equal(isValidHashId("br-8cda."), false)
+  assert.equal(isValidHashId("br-8cda.4294967296"), false)
+})
+
+/** covers: kit-lattice-3f9k */
 test("claim-strength lattice forbids weaker-to-stronger upgrades", () => {
   assert.deepEqual(mayJustify("invariant", "proof"), { _tag: "Ok" })
   assert.deepEqual(mayJustify("proof", "proof"), { _tag: "Ok" })
@@ -46,13 +64,13 @@ test("claim-strength lattice forbids weaker-to-stronger upgrades", () => {
   })
 })
 
-/** covers: KIT-005 */
+/** covers: kit-outcome-q11c */
 test("evaluateEvidenceOutcome derives verified strictly and fails closed", () => {
   const valid = evaluateEvidenceOutcome(sampleVerifiedInput())
   assert.equal(valid._tag, "Ok")
   if (valid._tag === "Ok") {
     assert.equal(valid.value.verified, true)
-    assert.deepEqual(valid.value.covers, ["INV-1", "P1", "REQ-001"])
+    assert.deepEqual(valid.value.covers, ["inv-kit-3f9k", "req-order-8cda", "req-order-8cda.1"])
     assert.deepEqual(valid.value.evidenceLevels, ["E1", "E2"])
   }
 
@@ -78,15 +96,11 @@ test("evaluateEvidenceOutcome derives verified strictly and fails closed", () =>
     error: { _tag: "ReplayableWithAbsenceOnlyClasses" },
   })
 
-  const badId = evaluateEvidenceOutcome({ ...sampleVerifiedInput(), covers: ["bad-id"] })
-  assert.deepEqual(badId, { _tag: "Err", error: { _tag: "InvalidSpecId", specId: "bad-id" } })
-  assert.equal(isValidSpecId("WSP-002"), true)
-  assert.equal(isValidSpecId("INV-WSP-1"), true)
-  assert.equal(isValidSpecId("D10"), true)
-  assert.equal(isValidSpecId("req-1"), false)
+  const badId = evaluateEvidenceOutcome({ ...sampleVerifiedInput(), covers: ["REQ-001"] })
+  assert.deepEqual(badId, { _tag: "Err", error: { _tag: "InvalidHashId", id: "REQ-001" } })
 })
 
-/** covers: KIT-006 */
+/** covers: kit-authority-7a1c */
 test("checkIdempotency and evaluateEnvironmentReadiness fail closed", () => {
   assert.deepEqual(checkIdempotency(undefined, "h1"), { _tag: "RecordNew" })
   assert.deepEqual(checkIdempotency("h1", "h1"), { _tag: "AlreadyRecorded" })

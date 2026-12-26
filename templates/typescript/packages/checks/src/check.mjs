@@ -22,8 +22,8 @@ const ENFORCED_RULES = [
   ["F4.7", "Synchronous cross-context calls stay inside one entry quantum"],
   ["F5.3", "Ambient host authority is granted in `foundations/ambient.toml`"],
   ["F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"],
-  ["F7.7", "Spec IDs (`REQ-*`, `INV-*`, `P<N>`) in `spec/README.md` are unique and covered by tests"],
-  ["F7.8", "Declared `foundations/claims.toml` entries obey the claim-strength lattice"],
+  ["F7.7", "Projected `requirements.toon` (`format: 3`, `igouss/hashid`) IDs are covered by tests with zero dangling citations"],
+  ["F7.8", "Test `evidence:` classes obey the claim-strength lattice against `requirements.toon` declared `claim`"],
 ]
 
 if (process.argv.includes("--list")) {
@@ -280,116 +280,42 @@ for (const adrFile of walkFiles(adrDir, (_, n) => /^D\d+-.*\.md$/.test(n))) {
   }
 }
 
-// 5. Check F7.7: Spec IDs in spec/README.md are unique and covered by test `covers:` annotations
-const stripFencedBlocks = (md) => {
-  const out = []
-  let inFence = false
-  for (const line of md.split(/\r?\n/)) {
-    const trimmed = line.trimStart()
-    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
-      inFence = !inFence
-      continue
-    }
-    if (!inFence) out.push(line)
-  }
-  return out
-}
+// 5 & 6. Check F7.7 (req projection traceability) and F7.8 (claim-strength lattice)
+const MAX_U32 = 4_294_967_295
+const isAsciiLower = (c) => c >= 97 && c <= 122
+const isAsciiDigit = (c) => c >= 48 && c <= 57
+const isPrefixChar = (c) =>
+  isAsciiLower(c) || isAsciiDigit(c) || c === 95 || c === 45 || c === 46 || c === 58 || c === 35
 
-const isValidSpecId = (token) => {
-  if (token.length < 2) return false
-  const first = token.charCodeAt(0)
-  if (first < 65 || first > 90) return false
-  if (first === 80 || first === 83 || first === 68) {
-    let allDigits = true
-    for (let i = 1; i < token.length; i += 1) {
-      const c = token.charCodeAt(i)
-      if (c < 48 || c > 57) {
-        allDigits = false
-        break
+const isValidHashId = (raw) => {
+  const dashIdx = raw.lastIndexOf("-")
+  if (dashIdx <= 0) return false
+  const prefix = raw.slice(0, dashIdx)
+  if (prefix.length > 64) return false
+  for (let i = 0; i < prefix.length; i += 1) {
+    if (!isPrefixChar(prefix.charCodeAt(i))) return false
+  }
+  const rest = raw.slice(dashIdx + 1)
+  const dotIdx = rest.indexOf(".")
+  const hash = dotIdx === -1 ? rest : rest.slice(0, dotIdx)
+  if (hash.length === 0 || hash.length > 40) return false
+  for (let i = 0; i < hash.length; i += 1) {
+    const c = hash.charCodeAt(i)
+    if (!isAsciiLower(c) && !isAsciiDigit(c)) return false
+  }
+  if (dotIdx !== -1) {
+    for (const seg of rest.slice(dotIdx + 1).split(".")) {
+      if (seg.length === 0 || seg.length > 10) return false
+      for (let i = 0; i < seg.length; i += 1) {
+        if (!isAsciiDigit(seg.charCodeAt(i))) return false
       }
-    }
-    if (allDigits) return true
-  }
-  const parts = token.split("-")
-  if (parts.length < 2 || parts[0].length < 2) return false
-  for (let i = 0; i < parts[0].length; i += 1) {
-    const c = parts[0].charCodeAt(i)
-    if (c < 65 || c > 90) return false
-  }
-  for (let p = 1; p < parts.length; p += 1) {
-    if (parts[p].length === 0) return false
-    for (let i = 0; i < parts[p].length; i += 1) {
-      const c = parts[p].charCodeAt(i)
-      if (!((c >= 65 && c <= 90) || (c >= 48 && c <= 57))) return false
+      const n = Number(seg)
+      if (!Number.isInteger(n) || n > MAX_U32) return false
     }
   }
   return true
 }
 
-const extractSpecDecl = (line) => {
-  const trimmed = line.trimStart()
-  let rest = null
-  if (trimmed.startsWith("- **`")) rest = trimmed.slice(5)
-  else if (trimmed.startsWith("- `")) rest = trimmed.slice(3)
-  else if (trimmed.startsWith("`")) rest = trimmed.slice(1)
-  if (rest === null) return null
-  const end = rest.indexOf("`")
-  if (end <= 0) return null
-  const candidate = rest.slice(0, end)
-  if (
-    isValidSpecId(candidate) &&
-    (candidate.startsWith("REQ-") || candidate.startsWith("INV-") || (candidate.startsWith("P") && candidate.length >= 2))
-  ) {
-    return candidate
-  }
-  return null
-}
-
-const specPath = path.join(ROOT, "spec", "README.md")
-if (fs.existsSync(specPath)) {
-  const declared = new Set()
-  for (const line of stripFencedBlocks(fs.readFileSync(specPath, "utf8"))) {
-    const id = extractSpecDecl(line)
-    if (id !== null) {
-      if (declared.has(id)) {
-        fail("F7.7", specPath, `Remove duplicate spec ID \`${id}\`.`)
-      }
-      declared.add(id)
-    }
-  }
-  const covered = new Set()
-  const testRoots = [path.join(ROOT, "packages"), path.join(ROOT, "tests")]
-  for (const rootDir of testRoots) {
-    for (const file of walkFiles(rootDir, (_, n) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(n))) {
-      const rel = path.relative(ROOT, file).split(path.sep).join("/")
-      if (rel.includes("fixtures/")) continue
-      for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
-        const idx = line.indexOf("covers:")
-        if (idx === -1) continue
-        const tail = line.slice(idx + "covers:".length)
-        let token = ""
-        for (let i = 0; i <= tail.length; i += 1) {
-          const ch = tail[i] ?? ""
-          const isIdentChar =
-            (ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || ch === "-"
-          if (isIdentChar) {
-            token += ch
-          } else {
-            if (token.length > 0 && isValidSpecId(token)) covered.add(token)
-            token = ""
-          }
-        }
-      }
-    }
-  }
-  for (const id of declared) {
-    if (!covered.has(id)) {
-      fail("F7.7", specPath, `Add a test referencing \`covers: ${id}\` or retire the requirement.`)
-    }
-  }
-}
-
-// 6. Check F7.8: Claim-strength lattice in foundations/claims.toml
 const CLAIM_RANK = {
   benchmark: 1,
   slo: 2,
@@ -399,43 +325,228 @@ const CLAIM_RANK = {
   invariant: 6,
 }
 
-const parseTomlString = (block, key) => {
-  for (const rawLine of block.split(/\r?\n/)) {
-    const trimmed = rawLine.trim()
-    if (!trimmed.startsWith(key)) continue
-    const afterKey = trimmed.slice(key.length).trimStart()
-    if (!afterKey.startsWith("=")) continue
-    const val = afterKey.slice(1).trim()
-    if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) {
-      return val.slice(1, -1)
-    }
-  }
-  return null
+const VALID_KINDS = new Set(["requirement", "invariant", "property", "decision"])
+const VALID_VERIFICATIONS = new Set(["test", "exempt"])
+
+const parseTableHeader = (line, name, fields) => {
+  if (!line || !line.startsWith(`${name}[`)) return null
+  const splitIdx = line.indexOf("]{")
+  if (splitIdx === -1) return null
+  if (line.slice(splitIdx) !== `]{${fields}}:`) return null
+  const countStr = line.slice(name.length + 1, splitIdx)
+  if (countStr.length === 0) return null
+  const count = Number(countStr)
+  return Number.isInteger(count) && count >= 0 ? count : null
 }
 
-const claimsPath = path.join(ROOT, "foundations", "claims.toml")
-if (fs.existsSync(claimsPath)) {
-  const blocks = fs.readFileSync(claimsPath, "utf8").split("[[claim]]").slice(1)
-  blocks.forEach((block, idx) => {
-    const id = parseTomlString(block, "id") ?? `claim#${idx + 1}`
-    const claimed = parseTomlString(block, "claimed") ?? ""
-    const evidence = parseTomlString(block, "evidence") ?? ""
-    const claimedRank = CLAIM_RANK[claimed]
-    const evidenceRank = CLAIM_RANK[evidence]
-    if (claimedRank === undefined || evidenceRank === undefined) {
-      fail(
-        "F7.8",
-        claimsPath,
-        `Entry "${id}" must use valid claim classes (benchmark|slo|statistical|bounded_model|proof|invariant).`,
-      )
-    } else if (evidenceRank < claimedRank) {
-      fail(
-        "F7.8",
-        claimsPath,
-        `Entry "${id}" evidence class "${evidence}" cannot justify stronger claim "${claimed}"; strengthen verification or downgrade claim.`,
-      )
+const toonRel = ["requirements.toon", path.join("spec", "requirements.toon")].find((rel) =>
+  fs.existsSync(path.join(ROOT, rel)),
+)
+
+if (toonRel !== undefined) {
+  const toonPath = path.join(ROOT, toonRel)
+  const lines = fs.readFileSync(toonPath, "utf8").split(/\r?\n/)
+  let cursor = 0
+  const nextLine = () => {
+    const line = lines[cursor]
+    cursor += 1
+    return line
+  }
+
+  let parseOk = true
+  if (nextLine() !== "format: 3") {
+    fail("F7.7", toonPath, "Expected `format: 3` emitted by `igouss/req`.")
+    parseOk = false
+  }
+
+  const allIds = new Set()
+  const requiredReqs = new Set()
+  const reqsWithCriteria = new Set()
+  const requiredCriteria = new Set()
+  const claimsById = new Map()
+  const parentByCriterion = new Map()
+
+  if (parseOk) {
+    const reqCount = parseTableHeader(nextLine(), "requirements", "id,kind,verification,claim,digest")
+    if (reqCount === null) {
+      fail("F7.7", toonPath, "Malformed `requirements` header in requirements.toon.")
+      parseOk = false
+    } else {
+      for (let i = 0; i < reqCount; i += 1) {
+        const line = nextLine()
+        if (!line || !line.startsWith("  ")) {
+          fail("F7.7", toonPath, `\`requirements\` row count mismatch (expected ${reqCount}).`)
+          parseOk = false
+          break
+        }
+        const cols = line.slice(2).split(",")
+        if (cols.length !== 5) {
+          fail("F7.7", toonPath, `Malformed requirement row "${line.slice(2)}".`)
+          continue
+        }
+        const [id, kind, ver, claim] = cols
+        if (!isValidHashId(id)) {
+          fail("F7.7", toonPath, `Requirement ID "${id}" violates igouss/hashid grammar.`)
+          continue
+        }
+        if (!VALID_KINDS.has(kind)) fail("F7.7", toonPath, `Invalid kind "${kind}" on "${id}".`)
+        if (!VALID_VERIFICATIONS.has(ver)) fail("F7.7", toonPath, `Invalid verification "${ver}" on "${id}".`)
+        if (claim !== "none" && CLAIM_RANK[claim] === undefined) {
+          fail("F7.8", toonPath, `Invalid claim class "${claim}" on "${id}".`)
+        } else if (claim !== "none") {
+          claimsById.set(id, claim)
+        }
+        allIds.add(id)
+        if (ver === "test") requiredReqs.add(id)
+      }
     }
-  })
+  }
+
+  if (parseOk) {
+    const critCount = parseTableHeader(nextLine(), "criteria", "id,requirement,digest")
+    if (critCount === null) {
+      fail("F7.7", toonPath, "Malformed `criteria` header in requirements.toon.")
+      parseOk = false
+    } else {
+      for (let i = 0; i < critCount; i += 1) {
+        const line = nextLine()
+        if (!line || !line.startsWith("  ")) {
+          fail("F7.7", toonPath, `\`criteria\` row count mismatch (expected ${critCount}).`)
+          parseOk = false
+          break
+        }
+        const cols = line.slice(2).split(",")
+        if (cols.length !== 3 || !isValidHashId(cols[0]) || !isValidHashId(cols[1])) {
+          fail("F7.7", toonPath, `Malformed criterion row "${line.slice(2)}".`)
+          continue
+        }
+        allIds.add(cols[0])
+        reqsWithCriteria.add(cols[1])
+        requiredCriteria.add(cols[0])
+        parentByCriterion.set(cols[0], cols[1])
+      }
+    }
+  }
+
+  if (parseOk) {
+    const exCount = parseTableHeader(nextLine(), "criteria_exempt", "id,requirement,digest,reason")
+    if (exCount === null) {
+      fail("F7.7", toonPath, "Malformed `criteria_exempt` header in requirements.toon.")
+      parseOk = false
+    } else {
+      for (let i = 0; i < exCount; i += 1) {
+        const line = nextLine()
+        if (!line || !line.startsWith("  ")) {
+          fail("F7.7", toonPath, `\`criteria_exempt\` row count mismatch (expected ${exCount}).`)
+          parseOk = false
+          break
+        }
+        const raw = line.slice(2)
+        const c1 = raw.indexOf(",")
+        const c2 = c1 === -1 ? -1 : raw.indexOf(",", c1 + 1)
+        if (c1 === -1 || c2 === -1) {
+          fail("F7.7", toonPath, `Malformed exempt row "${raw}".`)
+          continue
+        }
+        const id = raw.slice(0, c1)
+        const parent = raw.slice(c1 + 1, c2)
+        if (!isValidHashId(id) || !isValidHashId(parent)) {
+          fail("F7.7", toonPath, `Invalid hashid in exempt row "${raw}".`)
+          continue
+        }
+        allIds.add(id)
+        reqsWithCriteria.add(parent)
+        parentByCriterion.set(id, parent)
+      }
+    }
+  }
+
+  if (parseOk) {
+    const requiredIds = new Set(requiredCriteria)
+    for (const reqId of requiredReqs) {
+      if (!reqsWithCriteria.has(reqId)) requiredIds.add(reqId)
+    }
+
+    const covered = new Set()
+    const evidences = []
+    const isHashTokenChar = (ch) =>
+      (ch >= "a" && ch <= "z") ||
+      (ch >= "0" && ch <= "9") ||
+      ch === "_" ||
+      ch === "-" ||
+      ch === "." ||
+      ch === ":" ||
+      ch === "#"
+
+    for (const rootDir of [path.join(ROOT, "packages"), path.join(ROOT, "tests")]) {
+      for (const file of walkFiles(rootDir, (_, n) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(n))) {
+        const rel = path.relative(ROOT, file).split(path.sep).join("/")
+        if (rel.includes("fixtures/")) continue
+        let lastCovers = []
+        for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+          const cIdx = line.indexOf("covers:")
+          if (cIdx !== -1) {
+            const tail = line.slice(cIdx + "covers:".length)
+            const lineCovers = []
+            let tok = ""
+            for (let i = 0; i <= tail.length; i += 1) {
+              const ch = tail[i] ?? ""
+              if (isHashTokenChar(ch)) {
+                tok += ch
+              } else {
+                if (tok.length > 0 && isValidHashId(tok)) {
+                  covered.add(tok)
+                  lineCovers.push(tok)
+                }
+                tok = ""
+              }
+            }
+            if (lineCovers.length > 0) lastCovers = lineCovers
+          }
+          const eIdx = line.indexOf("evidence:")
+          if (eIdx !== -1) {
+            const tail = line.slice(eIdx + "evidence:".length).trimStart()
+            let ev = ""
+            for (let i = 0; i < tail.length; i += 1) {
+              const ch = tail[i]
+              if ((ch >= "a" && ch <= "z") || ch === "_") ev += ch
+              else break
+            }
+            if (ev.length > 0) {
+              for (const id of lastCovers) evidences.push([id, ev])
+            }
+          }
+        }
+      }
+    }
+
+    for (const id of requiredIds) {
+      if (!covered.has(id)) {
+        fail("F7.7", toonPath, `Add a test referencing \`covers: ${id}\` or mark its requirement exempt in \`.req.md\`.`)
+      }
+    }
+    for (const cited of covered) {
+      if (!allIds.has(cited)) {
+        fail("F7.7", toonPath, `Test cites unknown hashid "${cited}" not present in ${toonRel}.`)
+      }
+    }
+    for (const [citedId, evidence] of evidences) {
+      const reqId = parentByCriterion.get(citedId) ?? citedId
+      const claimed = claimsById.get(reqId)
+      if (claimed === undefined) continue
+      const cRank = CLAIM_RANK[claimed]
+      const eRank = CLAIM_RANK[evidence]
+      if (cRank === undefined || eRank === undefined) {
+        fail("F7.8", toonPath, `Evidence class "${evidence}" on "${citedId}" is outside the claim lattice.`)
+      } else if (eRank < cRank) {
+        fail(
+          "F7.8",
+          toonPath,
+          `Evidence class "${evidence}" on "${citedId}" cannot justify stronger claim "${claimed}" declared on "${reqId}".`,
+        )
+      }
+    }
+  }
 }
 
 if (findings.length > 0) {

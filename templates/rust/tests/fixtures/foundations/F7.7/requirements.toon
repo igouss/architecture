@@ -1,0 +1,6 @@
+format: 3
+requirements[1]{id,kind,verification,claim,digest}:
+  req-demo-8cda,requirement,test,none,f57d4fa9a8eed582
+criteria[1]{id,requirement,digest}:
+  req-demo-8cda.1,req-demo-8cda,f4d0fbd0769c0b12
+criteria_exempt[0]{id,requirement,digest,reason}:

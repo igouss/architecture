@@ -2,12 +2,13 @@ use kit::{
     AuthorityLevel, ClaimClass, ClaimLatticeViolation, CoverageKind, EvidenceLevel,
     EvidenceOutcomeInput, EvidenceStatus, EvidenceViolation, IdempotencyDecision,
     ReplayCompleteness, RunIdentity, SourceAuthorityEntry, SourceValidity, check_idempotency,
-    evaluate_environment_readiness, evaluate_evidence_outcome, is_valid_spec_id, may_justify,
+    evaluate_environment_readiness, evaluate_evidence_outcome, is_valid_hashid, may_justify,
+    parse_hashid,
 };
 
 fn sample_identity() -> RunIdentity {
     RunIdentity {
-        run_id: "run-001".to_owned(),
+        run_id: "run-gate-3f9k".to_owned(),
         repo: "igouss/architecture".to_owned(),
         git_rev: "abc1234".to_owned(),
         change_id: Some("kzvsqwtr".to_owned()),
@@ -26,7 +27,11 @@ fn sample_verified_input() -> EvidenceOutcomeInput {
         claimed_class: ClaimClass::BoundedModel,
         evidence_class: ClaimClass::Proof,
         evidence_levels: vec![EvidenceLevel::E1LocalExact, EvidenceLevel::E2ReferenceModel],
-        covers: vec!["INV-1".to_owned(), "REQ-001".to_owned(), "P1".to_owned()],
+        covers: vec![
+            "req-order-8cda.01".to_owned(),
+            "inv-kit-3f9k".to_owned(),
+            "req-order-8cda".to_owned(),
+        ],
         run_identity: sample_identity(),
         incomplete_coverage_reasons: Vec::new(),
         absence_only_classes: Vec::new(),
@@ -34,7 +39,23 @@ fn sample_verified_input() -> EvidenceOutcomeInput {
     }
 }
 
-/// covers: KIT-004
+/// covers: kit-attest-8cda
+#[test]
+fn hashid_grammar_obeys_gr1_through_gr7() {
+    let parsed = parse_hashid("bead-me-up-3e9.01.2").expect("valid hashid");
+    assert_eq!(parsed.prefix, "bead-me-up");
+    assert_eq!(parsed.hash, "3e9");
+    assert_eq!(parsed.child_path, vec![1, 2]);
+    assert_eq!(parsed.canonical, "bead-me-up-3e9.1.2");
+
+    assert!(is_valid_hashid("req-order-8cda"));
+    assert!(is_valid_hashid("external:jira-123"));
+    assert!(!is_valid_hashid("REQ-001"));
+    assert!(!is_valid_hashid("br-8cda."));
+    assert!(!is_valid_hashid("br-8cda.4294967296"));
+}
+
+/// covers: kit-lattice-3f9k
 #[test]
 fn claim_strength_lattice_forbids_weaker_to_stronger_upgrades() {
     assert_eq!(may_justify(ClaimClass::Invariant, ClaimClass::Proof), Ok(()));
@@ -55,20 +76,21 @@ fn claim_strength_lattice_forbids_weaker_to_stronger_upgrades() {
     );
 }
 
-/// covers: KIT-005
+/// covers: kit-outcome-q11c
 #[test]
 fn evidence_outcome_derives_verified_strictly_and_fails_closed() {
     let valid = evaluate_evidence_outcome(sample_verified_input()).expect("valid outcome");
     assert!(valid.is_verified());
-    assert_eq!(valid.covers, vec!["INV-1", "P1", "REQ-001"]);
+    assert_eq!(
+        valid.covers,
+        vec!["inv-kit-3f9k", "req-order-8cda", "req-order-8cda.1"]
+    );
 
-    // Stale source forces verified = false even if status claims Verified
     let mut stale = sample_verified_input();
     stale.source_validity = SourceValidity::Stale;
     let stale_outcome = evaluate_evidence_outcome(stale).expect("stale outcome evaluates");
     assert!(!stale_outcome.is_verified());
 
-    // Complete coverage with non-empty incomplete reasons is rejected
     let mut contradictory = sample_verified_input();
     contradictory.incomplete_coverage_reasons = vec!["skipped_live_e2e".to_owned()];
     assert_eq!(
@@ -76,7 +98,6 @@ fn evidence_outcome_derives_verified_strictly_and_fails_closed() {
         Err(EvidenceViolation::CompleteCoverageWithIncompleteReasons)
     );
 
-    // Replayable with absence-only classes (e.g. secrets/third-party calls) is rejected
     let mut fake_replay = sample_verified_input();
     fake_replay.absence_only_classes = vec!["external_api_secret".to_owned()];
     assert_eq!(
@@ -84,20 +105,15 @@ fn evidence_outcome_derives_verified_strictly_and_fails_closed() {
         Err(EvidenceViolation::ReplayableWithAbsenceOnlyClasses)
     );
 
-    // Invalid spec ID is rejected
     let mut bad_id = sample_verified_input();
-    bad_id.covers = vec!["not-a-spec-id".to_owned()];
+    bad_id.covers = vec!["REQ-001".to_owned()];
     assert_eq!(
         evaluate_evidence_outcome(bad_id),
-        Err(EvidenceViolation::InvalidSpecId("not-a-spec-id".to_owned()))
+        Err(EvidenceViolation::InvalidHashId("REQ-001".to_owned()))
     );
-    assert!(is_valid_spec_id("WSP-002"));
-    assert!(is_valid_spec_id("INV-WSP-1"));
-    assert!(is_valid_spec_id("D10"));
-    assert!(!is_valid_spec_id("req-1"));
 }
 
-/// covers: KIT-006
+/// covers: kit-authority-7a1c
 #[test]
 fn idempotency_and_source_authority_fail_closed() {
     assert_eq!(check_idempotency(None, "h1"), IdempotencyDecision::RecordNew);

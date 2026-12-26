@@ -1,5 +1,72 @@
 export const EVIDENCE_OUTCOME_SCHEMA = "igouss.evidence_outcome.v1" as const
 export const ENVIRONMENT_ATTESTATION_SCHEMA = "igouss.environment_attestation.v1" as const
+export const REQ_TOON_FORMAT = 3 as const
+
+export interface ParsedHashId {
+  readonly prefix: string
+  readonly hash: string
+  readonly childPath: ReadonlyArray<number>
+  readonly canonical: string
+}
+
+const isAsciiLower = (code: number): boolean => code >= 97 && code <= 122
+const isAsciiDigit = (code: number): boolean => code >= 48 && code <= 57
+
+const isPrefixChar = (code: number): boolean =>
+  isAsciiLower(code) ||
+  isAsciiDigit(code) ||
+  code === 95 || // _
+  code === 45 || // -
+  code === 46 || // .
+  code === 58 || // :
+  code === 35 // #
+
+const isBase36Char = (code: number): boolean => isAsciiLower(code) || isAsciiDigit(code)
+
+const MAX_U32 = 4_294_967_295
+
+/**
+ * Strictly parses an `igouss/hashid` (`GR-1`..`GR-7`):
+ * `prefix "-" hash [ "." segment *( "." segment ) ]`, splitting on the last `-`.
+ */
+export const parseHashId = (raw: string): ParsedHashId | undefined => {
+  const dashIdx = raw.lastIndexOf("-")
+  if (dashIdx <= 0) return undefined
+
+  const prefix = raw.slice(0, dashIdx)
+  if (prefix.length > 64) return undefined
+  for (let i = 0; i < prefix.length; i += 1) {
+    if (!isPrefixChar(prefix.charCodeAt(i))) return undefined
+  }
+
+  const rest = raw.slice(dashIdx + 1)
+  const dotIdx = rest.indexOf(".")
+  const hash = dotIdx === -1 ? rest : rest.slice(0, dotIdx)
+  if (hash.length === 0 || hash.length > 40) return undefined
+  for (let i = 0; i < hash.length; i += 1) {
+    if (!isBase36Char(hash.charCodeAt(i))) return undefined
+  }
+
+  const childPath: number[] = []
+  if (dotIdx !== -1) {
+    const tail = rest.slice(dotIdx + 1)
+    for (const seg of tail.split(".")) {
+      if (seg.length === 0 || seg.length > 10) return undefined
+      for (let i = 0; i < seg.length; i += 1) {
+        if (!isAsciiDigit(seg.charCodeAt(i))) return undefined
+      }
+      const value = Number(seg)
+      if (!Number.isInteger(value) || value > MAX_U32) return undefined
+      childPath.push(value)
+    }
+  }
+
+  const canonical =
+    childPath.length === 0 ? `${prefix}-${hash}` : `${prefix}-${hash}.${childPath.join(".")}`
+  return { prefix, hash, childPath, canonical }
+}
+
+export const isValidHashId = (raw: string): boolean => parseHashId(raw) !== undefined
 
 export const CLAIM_CLASSES = [
   "benchmark",
@@ -118,11 +185,11 @@ export interface EvidenceOutcomeInput {
 }
 
 export type EvidenceViolation =
-  | { readonly _tag: "EmptyRunId" }
+  | { readonly _tag: "InvalidRunId"; readonly runId: string }
   | { readonly _tag: "EmptyRepo" }
   | { readonly _tag: "EmptyGitRev" }
   | { readonly _tag: "EmptyIdempotencyKey" }
-  | { readonly _tag: "InvalidSpecId"; readonly specId: string }
+  | { readonly _tag: "InvalidHashId"; readonly id: string }
   | { readonly _tag: "ClaimUpgradeForbidden"; readonly violation: ClaimLatticeViolation }
   | { readonly _tag: "CompleteCoverageWithIncompleteReasons" }
   | { readonly _tag: "ReplayableWithAbsenceOnlyClasses" }
@@ -148,50 +215,12 @@ export type EvidenceOutcomeResult =
   | { readonly _tag: "Ok"; readonly value: TypedEvidenceOutcome }
   | { readonly _tag: "Err"; readonly error: EvidenceViolation }
 
-const isAsciiUpper = (code: number): boolean => code >= 65 && code <= 90
-const isAsciiDigit = (code: number): boolean => code >= 48 && code <= 57
-
-export const isValidSpecId = (id: string): boolean => {
-  if (id.length < 2) return false
-  const first = id.charCodeAt(0)
-  if (!isAsciiUpper(first)) return false
-
-  // Short form: P1, S12, D10
-  if (first === 80 || first === 83 || first === 68) {
-    let allDigits = true
-    for (let i = 1; i < id.length; i += 1) {
-      if (!isAsciiDigit(id.charCodeAt(i))) {
-        allDigits = false
-        break
-      }
-    }
-    if (allDigits) return true
-  }
-
-  // Prefixed form: REQ-001, INV-1, INV-WSP-1, WSP-002
-  const parts = id.split("-")
-  if (parts.length < 2) return false
-  const prefix = parts[0]
-  if (prefix === undefined || prefix.length < 2) return false
-  for (let i = 0; i < prefix.length; i += 1) {
-    if (!isAsciiUpper(prefix.charCodeAt(i))) return false
-  }
-  for (let p = 1; p < parts.length; p += 1) {
-    const part = parts[p]
-    if (part === undefined || part.length === 0) return false
-    for (let i = 0; i < part.length; i += 1) {
-      const c = part.charCodeAt(i)
-      if (!isAsciiUpper(c) && !isAsciiDigit(c)) return false
-    }
-  }
-  return true
-}
-
 const compareStrings = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 export const evaluateEvidenceOutcome = (input: EvidenceOutcomeInput): EvidenceOutcomeResult => {
-  if (input.runIdentity.runId.trim().length === 0) {
-    return { _tag: "Err", error: { _tag: "EmptyRunId" } }
+  const parsedRunId = parseHashId(input.runIdentity.runId)
+  if (parsedRunId === undefined) {
+    return { _tag: "Err", error: { _tag: "InvalidRunId", runId: input.runIdentity.runId } }
   }
   if (input.runIdentity.repo.trim().length === 0) {
     return { _tag: "Err", error: { _tag: "EmptyRepo" } }
@@ -217,11 +246,12 @@ export const evaluateEvidenceOutcome = (input: EvidenceOutcomeInput): EvidenceOu
   }
 
   const uniqueCovers = new Set<string>()
-  for (const specId of input.covers) {
-    if (!isValidSpecId(specId)) {
-      return { _tag: "Err", error: { _tag: "InvalidSpecId", specId } }
+  for (const rawId of input.covers) {
+    const parsed = parseHashId(rawId)
+    if (parsed === undefined) {
+      return { _tag: "Err", error: { _tag: "InvalidHashId", id: rawId } }
     }
-    uniqueCovers.add(specId)
+    uniqueCovers.add(parsed.canonical)
   }
 
   const uniqueLevels = new Set<EvidenceLevel>(input.evidenceLevels)
@@ -243,7 +273,7 @@ export const evaluateEvidenceOutcome = (input: EvidenceOutcomeInput): EvidenceOu
       evidenceClass: input.evidenceClass,
       evidenceLevels: [...uniqueLevels].sort(compareStrings),
       covers: [...uniqueCovers].sort(compareStrings),
-      runIdentity: input.runIdentity,
+      runIdentity: { ...input.runIdentity, runId: parsedRunId.canonical },
       incompleteCoverageReasons: [...input.incompleteCoverageReasons],
       absenceOnlyClasses: [...input.absenceOnlyClasses],
       passiveReadOnly: input.passiveReadOnly,

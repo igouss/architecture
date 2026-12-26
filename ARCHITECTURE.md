@@ -70,9 +70,9 @@ Run `just check-list` in any project to print the **exact rules its checker enfo
 | **F4.1–F4.7** | Workspace dependency direction, domain dep allow-list, test deps isolated, port/quantum declarations | Workspace |
 | **F5.3** | Ambient host authority confined to `foundations/ambient.toml` (or Blood `caps`) | Scoped units |
 | **F7.4 / F7.6** | Negative fixtures prove custom checks; ADRs include a `## Trade-offs` table | Checks, `docs/adr/` |
-| **F7.7 / F7.8** | Spec IDs (`REQ-*`, `INV-*`, `P<N>`) are unique & test-covered; `foundations/claims.toml` obeys `invariant > proof > bounded_model > statistical > slo > benchmark` | `spec/`, `foundations/`, tests |
+| **F7.7 / F7.8** | `requirements.toon` (`format: 3`, minted by `igouss/req` with `igouss/hashid` IDs) is test-covered with zero dangling citations; test `evidence:` obeys `invariant > proof > bounded_model > statistical > slo > benchmark` | `*.req.md`, `requirements.toon`, tests |
 
-Starter `kit` crates/packages also ship pure, zero-dep epistemic primitives (`TypedEvidenceOutcome`, `ClaimClass` lattice, `checkIdempotency`, and `SourceAuthorityEntry` readiness) so verification gates and agent mutations fail closed.
+Starter `kit` crates/packages also ship pure, zero-dep epistemic primitives (`parseHashId` / `igouss/hashid` grammar, `TypedEvidenceOutcome`, `ClaimClass` lattice, `checkIdempotency`, and `SourceAuthorityEntry` readiness) so verification gates and agent mutations fail closed.
 
 **Hill-climbable heuristics (not hard errors by default):** prefer small functions, avoid opaque boolean flags where a named enum is clearer, add property/model tests (`proptest`, `fast-check`, `Stateright`, `pkg/verify`) and mutation tests as domain complexity grows. Promote any heuristic into `checks` + a negative fixture the moment it prevents a real class of bugs.
 

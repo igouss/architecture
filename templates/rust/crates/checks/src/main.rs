@@ -273,129 +273,44 @@ fn check_adrs(root: &Path, findings: &mut Vec<String>) {
     }
 }
 
-fn strip_fenced_blocks(markdown: &str) -> String {
-    let mut out = String::new();
-    let mut in_fence = false;
-    for line in markdown.lines() {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            in_fence = !in_fence;
-            continue;
-        }
-        if !in_fence {
-            out.push_str(line);
-            out.push('\n');
-        }
-    }
-    out
-}
-
-fn is_valid_spec_id(token: &str) -> bool {
-    let bytes = token.as_bytes();
-    let Some(&first) = bytes.first() else {
+fn is_valid_hashid(raw: &str) -> bool {
+    let Some((prefix, rest)) = raw.rsplit_once('-') else {
         return false;
     };
-    if !first.is_ascii_uppercase() {
-        return false;
-    }
-    if matches!(first, b'P' | b'S' | b'D')
-        && bytes.len() >= 2
-        && bytes.iter().skip(1).all(u8::is_ascii_digit)
+    if prefix.is_empty()
+        || prefix.len() > 64
+        || !prefix.bytes().all(|b| {
+            b.is_ascii_lowercase()
+                || b.is_ascii_digit()
+                || matches!(b, b'_' | b'-' | b'.' | b':' | b'#')
+        })
     {
-        return true;
-    }
-    let mut parts = token.split('-');
-    let Some(prefix) = parts.next() else {
         return false;
+    }
+    let (hash, child_raw) = match rest.split_once('.') {
+        Some((h, tail)) => (h, Some(tail)),
+        None => (rest, None),
     };
-    if prefix.len() < 2 || !prefix.bytes().all(|b| b.is_ascii_uppercase()) {
+    if hash.is_empty()
+        || hash.len() > 40
+        || !hash
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+    {
         return false;
     }
-    let mut rest_count = 0_usize;
-    for part in parts {
-        if part.is_empty()
-            || !part
-                .bytes()
-                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
-        {
-            return false;
-        }
-        rest_count += 1;
-    }
-    rest_count >= 1
-}
-
-fn extract_backtick_spec_declaration(line: &str) -> Option<String> {
-    let trimmed = line.trim_start();
-    let after_bullet = trimmed
-        .strip_prefix("- **`")
-        .or_else(|| trimmed.strip_prefix("- `"))
-        .or_else(|| trimmed.strip_prefix("`"))?;
-    let end = after_bullet.find('`')?;
-    let candidate = &after_bullet[..end];
-    if is_valid_spec_id(candidate)
-        && (candidate.starts_with("REQ-")
-            || candidate.starts_with("INV-")
-            || (candidate.starts_with('P') && candidate.len() >= 2))
-    {
-        Some(candidate.to_owned())
-    } else {
-        None
-    }
-}
-
-fn extract_covers_ids(source: &str, out: &mut std::collections::BTreeSet<String>) {
-    for line in source.lines() {
-        if let Some(idx) = line.find("covers:") {
-            let tail = &line[idx + "covers:".len()..];
-            for raw in tail.split(|c: char| !c.is_ascii_alphanumeric() && c != '-') {
-                if !raw.is_empty() && is_valid_spec_id(raw) {
-                    out.insert(raw.to_owned());
-                }
+    if let Some(tail) = child_raw {
+        for seg in tail.split('.') {
+            if seg.is_empty()
+                || seg.len() > 10
+                || !seg.bytes().all(|b| b.is_ascii_digit())
+                || seg.parse::<u32>().is_err()
+            {
+                return false;
             }
         }
     }
-}
-
-fn check_spec_traceability(root: &Path, findings: &mut Vec<String>) {
-    let spec_path = root.join("spec/README.md");
-    let Ok(spec_text) = fs::read_to_string(&spec_path) else {
-        return;
-    };
-
-    let mut declared = std::collections::BTreeSet::new();
-    for line in strip_fenced_blocks(&spec_text).lines() {
-        if let Some(id) = extract_backtick_spec_declaration(line)
-            && !declared.insert(id.clone())
-        {
-            findings.push(format!(
-                "F7.7 spec/README.md: Remove duplicate spec ID `{id}`."
-            ));
-        }
-    }
-
-    let mut covered = std::collections::BTreeSet::new();
-    let mut test_files = Vec::new();
-    collect_files(&root.join("crates"), ".rs", &mut test_files);
-    collect_files(&root.join("tests"), ".rs", &mut test_files);
-    for file in test_files {
-        let rel = file.strip_prefix(root).unwrap_or(&file);
-        let rel_str = rel.to_string_lossy();
-        if rel_str.contains("fixtures/") || !rel_str.contains("tests/") {
-            continue;
-        }
-        if let Ok(src) = fs::read_to_string(&file) {
-            extract_covers_ids(&src, &mut covered);
-        }
-    }
-
-    for id in &declared {
-        if !covered.contains(id) {
-            findings.push(format!(
-                "F7.7 spec/README.md: Add a test referencing `covers: {id}` or retire the requirement."
-            ));
-        }
-    }
+    true
 }
 
 fn claim_rank(raw: &str) -> Option<u8> {
@@ -410,26 +325,282 @@ fn claim_rank(raw: &str) -> Option<u8> {
     }
 }
 
-fn check_claim_lattice(root: &Path, findings: &mut Vec<String>) {
-    let claims_path = root.join("foundations/claims.toml");
-    let Ok(content) = fs::read_to_string(&claims_path) else {
+struct ReqProjection {
+    path_rel: String,
+    all_ids: std::collections::BTreeSet<String>,
+    required_ids: std::collections::BTreeSet<String>,
+    claims_by_id: std::collections::BTreeMap<String, String>,
+    parent_by_criterion: std::collections::BTreeMap<String, String>,
+}
+
+fn locate_requirements_toon(root: &Path) -> Option<(PathBuf, String)> {
+    for rel in ["requirements.toon", "spec/requirements.toon"] {
+        let candidate = root.join(rel);
+        if candidate.is_file() {
+            return Some((candidate, rel.to_owned()));
+        }
+    }
+    None
+}
+
+fn parse_table_count(header: &str, name: &str, expected_fields: &str) -> Option<usize> {
+    let rest = header.strip_prefix(name)?.strip_prefix('[')?;
+    let (count_str, tail) = rest.split_once("]{")?;
+    let expected_tail = format!("{expected_fields}}}:");
+    if tail != expected_tail {
+        return None;
+    }
+    count_str.parse().ok()
+}
+
+fn parse_requirements_toon(root: &Path, findings: &mut Vec<String>) -> Option<ReqProjection> {
+    let (toon_path, rel) = locate_requirements_toon(root)?;
+    let Ok(text) = fs::read_to_string(&toon_path) else {
+        findings.push(format!("F7.7 {rel}: Failed to read requirements.toon."));
+        return None;
+    };
+    let mut lines = text.lines();
+    if lines.next() != Some("format: 3") {
+        findings.push(format!(
+            "F7.7 {rel}: Expected `format: 3` emitted by `igouss/req`."
+        ));
+        return None;
+    }
+
+    let mut all_ids = std::collections::BTreeSet::new();
+    let mut required_reqs = std::collections::BTreeSet::new();
+    let mut reqs_with_criteria = std::collections::BTreeSet::new();
+    let mut required_criteria = std::collections::BTreeSet::new();
+    let mut claims_by_id = std::collections::BTreeMap::new();
+    let mut parent_by_criterion = std::collections::BTreeMap::new();
+
+    let Some(req_hdr) = lines.next() else {
+        findings.push(format!("F7.7 {rel}: Missing `requirements` table header."));
+        return None;
+    };
+    let Some(req_count) =
+        parse_table_count(req_hdr, "requirements", "id,kind,verification,claim,digest")
+    else {
+        findings.push(format!(
+            "F7.7 {rel}: Malformed `requirements` header `{req_hdr}`."
+        ));
+        return None;
+    };
+    for _ in 0..req_count {
+        let Some(row) = lines.next().and_then(|l| l.strip_prefix("  ")) else {
+            findings.push(format!(
+                "F7.7 {rel}: `requirements` row count mismatch (expected {req_count})."
+            ));
+            return None;
+        };
+        let cols: Vec<&str> = row.split(',').collect();
+        if cols.len() != 5 {
+            findings.push(format!("F7.7 {rel}: Malformed requirement row `{row}`."));
+            continue;
+        }
+        let (id, kind, ver, claim) = (cols[0], cols[1], cols[2], cols[3]);
+        if !is_valid_hashid(id) {
+            findings.push(format!(
+                "F7.7 {rel}: Requirement ID `{id}` violates `igouss/hashid` grammar."
+            ));
+            continue;
+        }
+        if !matches!(kind, "requirement" | "invariant" | "property" | "decision") {
+            findings.push(format!("F7.7 {rel}: Invalid kind `{kind}` on `{id}`."));
+        }
+        if !matches!(ver, "test" | "exempt") {
+            findings.push(format!(
+                "F7.7 {rel}: Invalid verification `{ver}` on `{id}`."
+            ));
+        }
+        if claim != "none" && claim_rank(claim).is_none() {
+            findings.push(format!(
+                "F7.8 {rel}: Invalid claim class `{claim}` on `{id}`."
+            ));
+        } else if claim != "none" {
+            claims_by_id.insert(id.to_owned(), claim.to_owned());
+        }
+        all_ids.insert(id.to_owned());
+        if ver == "test" {
+            required_reqs.insert(id.to_owned());
+        }
+    }
+
+    let Some(crit_hdr) = lines.next() else {
+        findings.push(format!("F7.7 {rel}: Missing `criteria` table header."));
+        return None;
+    };
+    let Some(crit_count) = parse_table_count(crit_hdr, "criteria", "id,requirement,digest") else {
+        findings.push(format!(
+            "F7.7 {rel}: Malformed `criteria` header `{crit_hdr}`."
+        ));
+        return None;
+    };
+    for _ in 0..crit_count {
+        let Some(row) = lines.next().and_then(|l| l.strip_prefix("  ")) else {
+            findings.push(format!(
+                "F7.7 {rel}: `criteria` row count mismatch (expected {crit_count})."
+            ));
+            return None;
+        };
+        let cols: Vec<&str> = row.split(',').collect();
+        if cols.len() != 3 || !is_valid_hashid(cols[0]) || !is_valid_hashid(cols[1]) {
+            findings.push(format!("F7.7 {rel}: Malformed criterion row `{row}`."));
+            continue;
+        }
+        all_ids.insert(cols[0].to_owned());
+        reqs_with_criteria.insert(cols[1].to_owned());
+        required_criteria.insert(cols[0].to_owned());
+        parent_by_criterion.insert(cols[0].to_owned(), cols[1].to_owned());
+    }
+
+    let Some(ex_hdr) = lines.next() else {
+        findings.push(format!(
+            "F7.7 {rel}: Missing `criteria_exempt` table header."
+        ));
+        return None;
+    };
+    let Some(ex_count) =
+        parse_table_count(ex_hdr, "criteria_exempt", "id,requirement,digest,reason")
+    else {
+        findings.push(format!(
+            "F7.7 {rel}: Malformed `criteria_exempt` header `{ex_hdr}`."
+        ));
+        return None;
+    };
+    for _ in 0..ex_count {
+        let Some(row) = lines.next().and_then(|l| l.strip_prefix("  ")) else {
+            findings.push(format!(
+                "F7.7 {rel}: `criteria_exempt` row count mismatch (expected {ex_count})."
+            ));
+            return None;
+        };
+        let mut parts = row.splitn(4, ',');
+        let (Some(id), Some(parent)) = (parts.next(), parts.next()) else {
+            findings.push(format!("F7.7 {rel}: Malformed exempt row `{row}`."));
+            continue;
+        };
+        if !is_valid_hashid(id) || !is_valid_hashid(parent) {
+            findings.push(format!("F7.7 {rel}: Invalid hashid in exempt row `{row}`."));
+            continue;
+        }
+        all_ids.insert(id.to_owned());
+        reqs_with_criteria.insert(parent.to_owned());
+        parent_by_criterion.insert(id.to_owned(), parent.to_owned());
+    }
+
+    let mut required_ids = required_criteria;
+    for req_id in required_reqs {
+        if !reqs_with_criteria.contains(&req_id) {
+            required_ids.insert(req_id);
+        }
+    }
+
+    Some(ReqProjection {
+        path_rel: rel,
+        all_ids,
+        required_ids,
+        claims_by_id,
+        parent_by_criterion,
+    })
+}
+
+fn parse_test_citations(
+    source: &str,
+    covers: &mut std::collections::BTreeSet<String>,
+    evidences: &mut Vec<(String, String)>,
+) {
+    let mut last_covers: Vec<String> = Vec::new();
+    for line in source.lines() {
+        let mut line_covers = Vec::new();
+        if let Some(idx) = line.find("covers:") {
+            let tail = &line[idx + "covers:".len()..];
+            for raw in tail.split(|c: char| {
+                !c.is_ascii_alphanumeric() && !matches!(c, '_' | '-' | '.' | ':' | '#')
+            }) {
+                if !raw.is_empty() && is_valid_hashid(raw) {
+                    covers.insert(raw.to_owned());
+                    line_covers.push(raw.to_owned());
+                }
+            }
+            if !line_covers.is_empty() {
+                last_covers = line_covers;
+            }
+        }
+        if let Some(idx) = line.find("evidence:") {
+            let tail = line[idx + "evidence:".len()..].trim_start();
+            let ev = tail
+                .split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                .next()
+                .unwrap_or_default();
+            if !ev.is_empty() {
+                for id in &last_covers {
+                    evidences.push((id.clone(), ev.to_owned()));
+                }
+            }
+        }
+    }
+}
+
+fn check_req_traceability_and_claims(root: &Path, findings: &mut Vec<String>) {
+    let Some(proj) = parse_requirements_toon(root, findings) else {
         return;
     };
-    for (idx, block) in content.split("[[claim]]").skip(1).enumerate() {
-        let id = extract_quoted_value(block, "id").unwrap_or_else(|| format!("claim#{}", idx + 1));
-        let claimed = extract_quoted_value(block, "claimed").unwrap_or_default();
-        let evidence = extract_quoted_value(block, "evidence").unwrap_or_default();
-        let (Some(claimed_rank), Some(evidence_rank)) =
-            (claim_rank(&claimed), claim_rank(&evidence))
-        else {
+
+    let mut covered = std::collections::BTreeSet::new();
+    let mut evidences = Vec::new();
+    let mut test_files = Vec::new();
+    collect_files(&root.join("crates"), ".rs", &mut test_files);
+    collect_files(&root.join("tests"), ".rs", &mut test_files);
+    for file in test_files {
+        let rel = file.strip_prefix(root).unwrap_or(&file);
+        let rel_str = rel.to_string_lossy();
+        if rel_str.contains("fixtures/") || !rel_str.contains("tests/") {
+            continue;
+        }
+        if let Ok(src) = fs::read_to_string(&file) {
+            parse_test_citations(&src, &mut covered, &mut evidences);
+        }
+    }
+
+    for id in &proj.required_ids {
+        if !covered.contains(id) {
             findings.push(format!(
-                "F7.8 foundations/claims.toml ({id}): Use valid claim classes (benchmark|slo|statistical|bounded_model|proof|invariant)."
+                "F7.7 {}: Add a test referencing `covers: {id}` or mark its requirement exempt in `.req.md`.",
+                proj.path_rel
+            ));
+        }
+    }
+
+    for cited in &covered {
+        if !proj.all_ids.contains(cited) {
+            findings.push(format!(
+                "F7.7 {}: Test cites unknown hashid `{cited}` not present in `{}`.",
+                proj.path_rel, proj.path_rel
+            ));
+        }
+    }
+
+    for (cited_id, evidence) in evidences {
+        let req_id = proj
+            .parent_by_criterion
+            .get(&cited_id)
+            .cloned()
+            .unwrap_or_else(|| cited_id.clone());
+        let Some(claimed) = proj.claims_by_id.get(&req_id) else {
+            continue;
+        };
+        let (Some(c_rank), Some(e_rank)) = (claim_rank(claimed), claim_rank(&evidence)) else {
+            findings.push(format!(
+                "F7.8 {}: Evidence class `{evidence}` on `{cited_id}` is outside the claim lattice.",
+                proj.path_rel
             ));
             continue;
         };
-        if evidence_rank < claimed_rank {
+        if e_rank < c_rank {
             findings.push(format!(
-                "F7.8 foundations/claims.toml ({id}): Evidence class `{evidence}` cannot justify stronger claim `{claimed}`; strengthen verification or downgrade claim."
+                "F7.8 {}: Evidence class `{evidence}` on `{cited_id}` cannot justify stronger claim `{claimed}` declared on `{req_id}`.",
+                proj.path_rel
             ));
         }
     }
@@ -444,8 +615,8 @@ fn print_rules() {
         ("F4.6", "Driven adapters declare `port = \"<ctx>::<Trait>\"`"),
         ("F5.3", "Scoped crates sync ambient-authority disallow lists in `clippy.toml`"),
         ("F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"),
-        ("F7.7", "Spec IDs (`REQ-*`, `INV-*`, `P<N>`) in `spec/README.md` are unique and covered by tests"),
-        ("F7.8", "Declared `foundations/claims.toml` entries obey the claim-strength lattice"),
+        ("F7.7", "Projected `requirements.toon` (`format: 3`, `igouss/hashid`) IDs are covered by tests with zero dangling citations"),
+        ("F7.8", "Test `evidence:` classes obey the claim-strength lattice against `requirements.toon` declared `claim`"),
     ];
     for (id, desc) in rules {
         println!("{id}\t{desc}");
@@ -469,8 +640,7 @@ fn main() -> ExitCode {
     let mut findings = Vec::new();
     check_crates(&root, &mut findings);
     check_adrs(&root, &mut findings);
-    check_spec_traceability(&root, &mut findings);
-    check_claim_lattice(&root, &mut findings);
+    check_req_traceability_and_claims(&root, &mut findings);
 
     if findings.is_empty() {
         println!("checks ok");
