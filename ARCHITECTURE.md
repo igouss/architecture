@@ -57,21 +57,21 @@ Adopt these only when a service actually needs multi-process reliability, rollin
 
 ## 4. Machine-Checked Rules vs. Heuristics
 
-Run `just check-list` in any project to print the **exact rules its checker enforces today**. Starter templates ship with these core checks:
+All languages share one polyglot checker ([`igouss/arch-check`](https://github.com/igouss/arch-check)) for full cross-language parity, plus each language's native compiler/linter gate. Run `just check-list` (or `arch-check list`) in any project to print the **exact rules and enforcement layers active today**:
 
-| ID | Rule (Enforced by `just check`) | Scope |
+| ID | Rule (Enforced by `just check` / `arch-check`) | Scope |
 | --- | --- | --- |
-| **F1.1** | Pure/hostless core (no OS/network/clock/env I/O) | `domain`, `api`, `kit` |
-| **F1.2** | No unsafe or unsound type escapes (`unsafe`, `any`, `ffi`) | All units (except ADR-exempt FFI) |
+| **F1.1** | Pure/hostless core (no OS/network/clock/env I/O, no Blood `needs`/caps) | `domain`, `api`, `kit` |
+| **F1.2** | No unsafe or unsound type escapes (`unsafe`, `any`, `extern`/`ffi`) | All units (except `ffi_adr`-backed FFI) |
 | **F1.3 / F1.5** | Zero compiler/linter warnings; explicit role metadata | All units |
 | **F2.1–F2.3** | Exhaustive sum-type matches; no panics/unchecked indexing/console output in core | `domain`, `api`, `core` |
 | **F2.9 / F2.12** | Domain stays synchronous; domain tests live outside `src/` | `domain`, `kit` |
-| **F3.1–F3.3** | No silent lint suppressions (`domain`/`api`); no deprecation shims; small public API budget | `domain`, `api`, `kit`, `app` |
-| **F4.1–F4.7** | Workspace dependency direction, domain dep allow-list, test deps isolated, port/quantum declarations | Workspace |
-| **F5.3** | Ambient host authority confined to `foundations/ambient.toml` (or Blood `caps`) | Scoped units |
-| **F7.4 / F7.6–F7.7** | Negative fixtures prove custom checks; ADRs are current (`Accepted`/`Proposed` only) with `## Revisit When` & `## Trade-offs`; no broken relative Markdown links | Checks, `docs/`, `spec/` |
+| **F3.1–F3.3** | No silent lint suppressions (`domain`/`api`/`kit`); no deprecation shims; small public API budget | `domain`, `api`, `kit`, `app` |
+| **F4.1–F4.7** | Workspace dependency direction, domain dep allow-list, test deps isolated, confined vendor deps, port/quantum declarations | Workspace |
+| **F5.3** | Ambient host authority confined to `foundations/ambient.toml` (synced to `clippy.toml` / Blood `caps`) | Scoped units |
+| **F7.4 / F7.6–F7.8** | Negative fixtures prove checks; ADRs are current (`Accepted`/`Proposed`) with `## Revisit When` & `## Trade-offs`; no broken relative Markdown links; spec ID integrity | Fixtures, `docs/`, `spec/` |
 
-**Hill-climbable heuristics (not hard errors by default):** prefer small functions, avoid opaque boolean flags where a named enum is clearer, add property/model tests (`proptest`, `fast-check`, `Stateright`, `pkg/verify`) and mutation tests as domain complexity grows. Promote any heuristic into `checks` + a negative fixture the moment it prevents a real class of bugs.
+**Hill-climbable heuristics (not hard errors by default):** prefer small functions, avoid opaque boolean flags where a named enum is clearer, add property/model tests (`proptest`, `fast-check`, `Stateright`, `pkg/verify`) and mutation tests as domain complexity grows. Promote any heuristic into `arch-check` + a negative fixture the moment it prevents a real class of bugs.
 
 ## 5. Working Loop (Humans & Agents)
 

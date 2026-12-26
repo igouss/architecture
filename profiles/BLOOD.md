@@ -6,8 +6,8 @@ Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to **Blood (`v0.0.21+`)** using `w
 
 ## Commands
 
-- `just check` — `blood check`, `blood lint`, `blood run checks.main`
-- `just check-list` — prints the exact rules enforced by `packages/checks`
+- `just check` — `blood check`, `blood lint`, `arch-check check .`
+- `just check-list` — `arch-check list --lang blood` (prints exact rules and enforcement layers)
 - `just gate` — `just check` + `blood test --all-reaching`
 
 ## Layout & Manifests

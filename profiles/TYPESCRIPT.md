@@ -12,8 +12,8 @@ Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to TypeScript (`pnpm` workspaces, 
 
 ## Commands
 
-- `just check` — `pnpm -r exec tsc --noEmit`, `biome check --error-on-warnings`, `node packages/checks/src/check.mjs`
-- `just check-list` — prints the exact rules enforced by `packages/checks/src/check.mjs`
+- `just check` — `pnpm -r exec tsc --noEmit`, `biome check --error-on-warnings`, `arch-check check .`
+- `just check-list` — `arch-check list --lang typescript` (prints exact rules and enforcement layers)
 - `just gate` — `just check` + `pnpm -r test` + `pnpm audit --audit-level=high`
 
 ## Layout & Manifests

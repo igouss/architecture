@@ -1,0 +1,4 @@
+[[authority]]
+name = "wall-clock"
+cap = "Clock"
+granted = []

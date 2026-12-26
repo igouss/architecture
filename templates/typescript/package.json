@@ -4,7 +4,7 @@
   "type": "module",
   "packageManager": "pnpm@12.30.1",
   "scripts": {
-    "check": "node packages/checks/src/check.mjs",
+    "check": "arch-check check .",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "lint": "pnpm exec biome check --error-on-warnings",
     "test": "pnpm -r test"

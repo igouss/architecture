@@ -10,5 +10,4 @@ packages:
   - "packages/adapters/driving/*"
   - "packages/entry/*"
   - "packages/shells/*"
-  - "packages/checks"
   - "tests/*"

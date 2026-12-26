@@ -4,10 +4,10 @@ Binds [`ARCHITECTURE.md`](../ARCHITECTURE.md) to Rust (`Cargo` workspaces, `#![n
 
 ## Commands
 
-- `just check` — `cargo clippy --workspace --all-targets -- -D warnings`, `wasm32v1-none` core build, `cargo run -p checks -- check`
-- `just check-list` — prints the exact rules enforced by `crates/checks`
+- `just check` — `cargo clippy --workspace --all-targets -- -D warnings`, `wasm32v1-none` core build, `arch-check check .`
+- `just check-list` — `arch-check list --lang rust` (prints exact rules and enforcement layers)
 - `just gate` — `just check` + `cargo test --workspace` + `cargo deny check`
-- `just ambient` — regenerates `clippy.toml` ambient-authority disallow lists from `foundations/ambient.toml`
+- `just ambient` — `arch-check ambient .` (regenerates `clippy.toml` ambient-authority disallow lists from `foundations/ambient.toml`)
 
 ## Layout & Manifests
 

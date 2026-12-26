@@ -1,0 +1,5 @@
+[[unit]]
+name = "demo"
+path = "packages/demo"
+role = "api"
+max_pub_items = 2

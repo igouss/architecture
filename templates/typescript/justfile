@@ -9,11 +9,12 @@ default: check
 check:
     pnpm -r exec tsc --noEmit
     pnpm exec biome check --error-on-warnings
-    node packages/checks/src/check.mjs
+    arch-check check .
+    arch-check fixtures tests/fixtures/foundations
 
-# Print the exact rules enforced by packages/checks
+# Print the exact rules enforced by arch-check
 check-list:
-    node packages/checks/src/check.mjs --list
+    arch-check list --lang typescript
 
 # Full branch gate (Foundations Run: C + G)
 gate: check

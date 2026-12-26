@@ -1,5 +1,0 @@
-Package {
-    name: "checks"
-    entry: "checks.main"
-    caps: [.Fs, .Stdio]
-}

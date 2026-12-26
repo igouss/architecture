@@ -9,11 +9,12 @@ default: check
 check:
     blood check
     blood lint
-    blood run checks.main
+    arch-check check .
+    arch-check fixtures tests/fixtures/foundations
 
-# Print the exact rules enforced by packages/checks
+# Print the exact rules enforced by arch-check
 check-list:
-    @printf 'F1.1\tPure kit/domain packages declare `caps: []`\nF1.5\tWorkspace roles in `foundations/arch.toml` and `lexicon: true` in `blood-lint.json`\nF2.12\tDomain/kit tests live outside `src/`\n'
+    arch-check list --lang blood
 
 # Full branch gate (Foundations Run: C + G)
 gate: check
