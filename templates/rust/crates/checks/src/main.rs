@@ -273,6 +273,168 @@ fn check_adrs(root: &Path, findings: &mut Vec<String>) {
     }
 }
 
+fn strip_fenced_blocks(markdown: &str) -> String {
+    let mut out = String::new();
+    let mut in_fence = false;
+    for line in markdown.lines() {
+        let trimmed = line.trim_start();
+        if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
+            in_fence = !in_fence;
+            continue;
+        }
+        if !in_fence {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
+}
+
+fn is_valid_spec_id(token: &str) -> bool {
+    let bytes = token.as_bytes();
+    let Some(&first) = bytes.first() else {
+        return false;
+    };
+    if !first.is_ascii_uppercase() {
+        return false;
+    }
+    if matches!(first, b'P' | b'S' | b'D')
+        && bytes.len() >= 2
+        && bytes.iter().skip(1).all(u8::is_ascii_digit)
+    {
+        return true;
+    }
+    let mut parts = token.split('-');
+    let Some(prefix) = parts.next() else {
+        return false;
+    };
+    if prefix.len() < 2 || !prefix.bytes().all(|b| b.is_ascii_uppercase()) {
+        return false;
+    }
+    let mut rest_count = 0_usize;
+    for part in parts {
+        if part.is_empty()
+            || !part
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
+            return false;
+        }
+        rest_count += 1;
+    }
+    rest_count >= 1
+}
+
+fn extract_backtick_spec_declaration(line: &str) -> Option<String> {
+    let trimmed = line.trim_start();
+    let after_bullet = trimmed
+        .strip_prefix("- **`")
+        .or_else(|| trimmed.strip_prefix("- `"))
+        .or_else(|| trimmed.strip_prefix("`"))?;
+    let end = after_bullet.find('`')?;
+    let candidate = &after_bullet[..end];
+    if is_valid_spec_id(candidate)
+        && (candidate.starts_with("REQ-")
+            || candidate.starts_with("INV-")
+            || (candidate.starts_with('P') && candidate.len() >= 2))
+    {
+        Some(candidate.to_owned())
+    } else {
+        None
+    }
+}
+
+fn extract_covers_ids(source: &str, out: &mut std::collections::BTreeSet<String>) {
+    for line in source.lines() {
+        if let Some(idx) = line.find("covers:") {
+            let tail = &line[idx + "covers:".len()..];
+            for raw in tail.split(|c: char| !c.is_ascii_alphanumeric() && c != '-') {
+                if !raw.is_empty() && is_valid_spec_id(raw) {
+                    out.insert(raw.to_owned());
+                }
+            }
+        }
+    }
+}
+
+fn check_spec_traceability(root: &Path, findings: &mut Vec<String>) {
+    let spec_path = root.join("spec/README.md");
+    let Ok(spec_text) = fs::read_to_string(&spec_path) else {
+        return;
+    };
+
+    let mut declared = std::collections::BTreeSet::new();
+    for line in strip_fenced_blocks(&spec_text).lines() {
+        if let Some(id) = extract_backtick_spec_declaration(line)
+            && !declared.insert(id.clone())
+        {
+            findings.push(format!(
+                "F7.7 spec/README.md: Remove duplicate spec ID `{id}`."
+            ));
+        }
+    }
+
+    let mut covered = std::collections::BTreeSet::new();
+    let mut test_files = Vec::new();
+    collect_files(&root.join("crates"), ".rs", &mut test_files);
+    collect_files(&root.join("tests"), ".rs", &mut test_files);
+    for file in test_files {
+        let rel = file.strip_prefix(root).unwrap_or(&file);
+        let rel_str = rel.to_string_lossy();
+        if rel_str.contains("fixtures/") || !rel_str.contains("tests/") {
+            continue;
+        }
+        if let Ok(src) = fs::read_to_string(&file) {
+            extract_covers_ids(&src, &mut covered);
+        }
+    }
+
+    for id in &declared {
+        if !covered.contains(id) {
+            findings.push(format!(
+                "F7.7 spec/README.md: Add a test referencing `covers: {id}` or retire the requirement."
+            ));
+        }
+    }
+}
+
+fn claim_rank(raw: &str) -> Option<u8> {
+    match raw {
+        "benchmark" => Some(1),
+        "slo" => Some(2),
+        "statistical" => Some(3),
+        "bounded_model" => Some(4),
+        "proof" => Some(5),
+        "invariant" => Some(6),
+        _ => None,
+    }
+}
+
+fn check_claim_lattice(root: &Path, findings: &mut Vec<String>) {
+    let claims_path = root.join("foundations/claims.toml");
+    let Ok(content) = fs::read_to_string(&claims_path) else {
+        return;
+    };
+    for (idx, block) in content.split("[[claim]]").skip(1).enumerate() {
+        let id = extract_quoted_value(block, "id").unwrap_or_else(|| format!("claim#{}", idx + 1));
+        let claimed = extract_quoted_value(block, "claimed").unwrap_or_default();
+        let evidence = extract_quoted_value(block, "evidence").unwrap_or_default();
+        let (Some(claimed_rank), Some(evidence_rank)) =
+            (claim_rank(&claimed), claim_rank(&evidence))
+        else {
+            findings.push(format!(
+                "F7.8 foundations/claims.toml ({id}): Use valid claim classes (benchmark|slo|statistical|bounded_model|proof|invariant)."
+            ));
+            continue;
+        };
+        if evidence_rank < claimed_rank {
+            findings.push(format!(
+                "F7.8 foundations/claims.toml ({id}): Evidence class `{evidence}` cannot justify stronger claim `{claimed}`; strengthen verification or downgrade claim."
+            ));
+        }
+    }
+}
+
 fn print_rules() {
     let rules = [
         ("F1.1", "Domain/api/kit crates declare `#![no_std]` without `extern crate std`"),
@@ -282,6 +444,8 @@ fn print_rules() {
         ("F4.6", "Driven adapters declare `port = \"<ctx>::<Trait>\"`"),
         ("F5.3", "Scoped crates sync ambient-authority disallow lists in `clippy.toml`"),
         ("F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"),
+        ("F7.7", "Spec IDs (`REQ-*`, `INV-*`, `P<N>`) in `spec/README.md` are unique and covered by tests"),
+        ("F7.8", "Declared `foundations/claims.toml` entries obey the claim-strength lattice"),
     ];
     for (id, desc) in rules {
         println!("{id}\t{desc}");
@@ -305,6 +469,8 @@ fn main() -> ExitCode {
     let mut findings = Vec::new();
     check_crates(&root, &mut findings);
     check_adrs(&root, &mut findings);
+    check_spec_traceability(&root, &mut findings);
+    check_claim_lattice(&root, &mut findings);
 
     if findings.is_empty() {
         println!("checks ok");

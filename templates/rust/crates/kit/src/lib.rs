@@ -8,6 +8,16 @@
 
 extern crate alloc;
 
+pub mod attestation;
+
+pub use attestation::{
+    AuthorityLevel, ClaimClass, ClaimLatticeViolation, CoverageKind, ENVIRONMENT_ATTESTATION_SCHEMA,
+    EVIDENCE_OUTCOME_SCHEMA, EnvironmentReadiness, EvidenceLevel, EvidenceOutcomeInput,
+    EvidenceStatus, EvidenceViolation, IdempotencyDecision, ReplayCompleteness, RunIdentity,
+    SourceAuthorityEntry, SourceValidity, TypedEvidenceOutcome, check_idempotency,
+    evaluate_environment_readiness, evaluate_evidence_outcome, is_valid_spec_id, may_justify,
+};
+
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;

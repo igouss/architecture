@@ -1,3 +1,40 @@
+export {
+  AUTHORITY_LEVELS,
+  CLAIM_CLASSES,
+  COVERAGE_KINDS,
+  ENVIRONMENT_ATTESTATION_SCHEMA,
+  EVIDENCE_LEVELS,
+  EVIDENCE_OUTCOME_SCHEMA,
+  EVIDENCE_STATUSES,
+  REPLAY_COMPLETENESS,
+  SOURCE_VALIDITIES,
+  checkIdempotency,
+  claimRank,
+  evaluateEnvironmentReadiness,
+  evaluateEvidenceOutcome,
+  isValidSpecId,
+  mayJustify,
+  parseClaimClass,
+} from "./attestation.ts"
+export type {
+  AuthorityLevel,
+  ClaimCheckResult,
+  ClaimClass,
+  ClaimLatticeViolation,
+  CoverageKind,
+  EnvironmentReadiness,
+  EvidenceLevel,
+  EvidenceOutcomeInput,
+  EvidenceOutcomeResult,
+  EvidenceStatus,
+  EvidenceViolation,
+  IdempotencyDecision,
+  ReplayCompleteness,
+  RunIdentity,
+  SourceAuthorityEntry,
+  SourceValidity,
+  TypedEvidenceOutcome,
+} from "./attestation.ts"
 export { BoundedArray, BoundedMap, BoundedString } from "./bounded.ts"
 export type { LimitExceeded, ParseResult } from "./bounded.ts"
 export { evolve } from "./decider.ts"

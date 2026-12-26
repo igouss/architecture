@@ -22,6 +22,8 @@ const ENFORCED_RULES = [
   ["F4.7", "Synchronous cross-context calls stay inside one entry quantum"],
   ["F5.3", "Ambient host authority is granted in `foundations/ambient.toml`"],
   ["F7.6", "ADRs under `docs/adr/` include a `## Trade-offs` table"],
+  ["F7.7", "Spec IDs (`REQ-*`, `INV-*`, `P<N>`) in `spec/README.md` are unique and covered by tests"],
+  ["F7.8", "Declared `foundations/claims.toml` entries obey the claim-strength lattice"],
 ]
 
 if (process.argv.includes("--list")) {
@@ -276,6 +278,164 @@ for (const adrFile of walkFiles(adrDir, (_, n) => /^D\d+-.*\.md$/.test(n))) {
   if (!/^##\s+Trade-offs\b/m.test(text) || !/\|\s*Characteristic\s*\|\s*Effect\s*\|\s*Why\s*\|/i.test(text)) {
     fail("F7.6", adrFile, "Add a `## Trade-offs` table with columns `Characteristic | Effect | Why` referencing spec AC<N> IDs.")
   }
+}
+
+// 5. Check F7.7: Spec IDs in spec/README.md are unique and covered by test `covers:` annotations
+const stripFencedBlocks = (md) => {
+  const out = []
+  let inFence = false
+  for (const line of md.split(/\r?\n/)) {
+    const trimmed = line.trimStart()
+    if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) {
+      inFence = !inFence
+      continue
+    }
+    if (!inFence) out.push(line)
+  }
+  return out
+}
+
+const isValidSpecId = (token) => {
+  if (token.length < 2) return false
+  const first = token.charCodeAt(0)
+  if (first < 65 || first > 90) return false
+  if (first === 80 || first === 83 || first === 68) {
+    let allDigits = true
+    for (let i = 1; i < token.length; i += 1) {
+      const c = token.charCodeAt(i)
+      if (c < 48 || c > 57) {
+        allDigits = false
+        break
+      }
+    }
+    if (allDigits) return true
+  }
+  const parts = token.split("-")
+  if (parts.length < 2 || parts[0].length < 2) return false
+  for (let i = 0; i < parts[0].length; i += 1) {
+    const c = parts[0].charCodeAt(i)
+    if (c < 65 || c > 90) return false
+  }
+  for (let p = 1; p < parts.length; p += 1) {
+    if (parts[p].length === 0) return false
+    for (let i = 0; i < parts[p].length; i += 1) {
+      const c = parts[p].charCodeAt(i)
+      if (!((c >= 65 && c <= 90) || (c >= 48 && c <= 57))) return false
+    }
+  }
+  return true
+}
+
+const extractSpecDecl = (line) => {
+  const trimmed = line.trimStart()
+  let rest = null
+  if (trimmed.startsWith("- **`")) rest = trimmed.slice(5)
+  else if (trimmed.startsWith("- `")) rest = trimmed.slice(3)
+  else if (trimmed.startsWith("`")) rest = trimmed.slice(1)
+  if (rest === null) return null
+  const end = rest.indexOf("`")
+  if (end <= 0) return null
+  const candidate = rest.slice(0, end)
+  if (
+    isValidSpecId(candidate) &&
+    (candidate.startsWith("REQ-") || candidate.startsWith("INV-") || (candidate.startsWith("P") && candidate.length >= 2))
+  ) {
+    return candidate
+  }
+  return null
+}
+
+const specPath = path.join(ROOT, "spec", "README.md")
+if (fs.existsSync(specPath)) {
+  const declared = new Set()
+  for (const line of stripFencedBlocks(fs.readFileSync(specPath, "utf8"))) {
+    const id = extractSpecDecl(line)
+    if (id !== null) {
+      if (declared.has(id)) {
+        fail("F7.7", specPath, `Remove duplicate spec ID \`${id}\`.`)
+      }
+      declared.add(id)
+    }
+  }
+  const covered = new Set()
+  const testRoots = [path.join(ROOT, "packages"), path.join(ROOT, "tests")]
+  for (const rootDir of testRoots) {
+    for (const file of walkFiles(rootDir, (_, n) => /\.(test|spec)\.[cm]?[jt]sx?$/.test(n))) {
+      const rel = path.relative(ROOT, file).split(path.sep).join("/")
+      if (rel.includes("fixtures/")) continue
+      for (const line of fs.readFileSync(file, "utf8").split(/\r?\n/)) {
+        const idx = line.indexOf("covers:")
+        if (idx === -1) continue
+        const tail = line.slice(idx + "covers:".length)
+        let token = ""
+        for (let i = 0; i <= tail.length; i += 1) {
+          const ch = tail[i] ?? ""
+          const isIdentChar =
+            (ch >= "A" && ch <= "Z") || (ch >= "a" && ch <= "z") || (ch >= "0" && ch <= "9") || ch === "-"
+          if (isIdentChar) {
+            token += ch
+          } else {
+            if (token.length > 0 && isValidSpecId(token)) covered.add(token)
+            token = ""
+          }
+        }
+      }
+    }
+  }
+  for (const id of declared) {
+    if (!covered.has(id)) {
+      fail("F7.7", specPath, `Add a test referencing \`covers: ${id}\` or retire the requirement.`)
+    }
+  }
+}
+
+// 6. Check F7.8: Claim-strength lattice in foundations/claims.toml
+const CLAIM_RANK = {
+  benchmark: 1,
+  slo: 2,
+  statistical: 3,
+  bounded_model: 4,
+  proof: 5,
+  invariant: 6,
+}
+
+const parseTomlString = (block, key) => {
+  for (const rawLine of block.split(/\r?\n/)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed.startsWith(key)) continue
+    const afterKey = trimmed.slice(key.length).trimStart()
+    if (!afterKey.startsWith("=")) continue
+    const val = afterKey.slice(1).trim()
+    if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) {
+      return val.slice(1, -1)
+    }
+  }
+  return null
+}
+
+const claimsPath = path.join(ROOT, "foundations", "claims.toml")
+if (fs.existsSync(claimsPath)) {
+  const blocks = fs.readFileSync(claimsPath, "utf8").split("[[claim]]").slice(1)
+  blocks.forEach((block, idx) => {
+    const id = parseTomlString(block, "id") ?? `claim#${idx + 1}`
+    const claimed = parseTomlString(block, "claimed") ?? ""
+    const evidence = parseTomlString(block, "evidence") ?? ""
+    const claimedRank = CLAIM_RANK[claimed]
+    const evidenceRank = CLAIM_RANK[evidence]
+    if (claimedRank === undefined || evidenceRank === undefined) {
+      fail(
+        "F7.8",
+        claimsPath,
+        `Entry "${id}" must use valid claim classes (benchmark|slo|statistical|bounded_model|proof|invariant).`,
+      )
+    } else if (evidenceRank < claimedRank) {
+      fail(
+        "F7.8",
+        claimsPath,
+        `Entry "${id}" evidence class "${evidence}" cannot justify stronger claim "${claimed}"; strengthen verification or downgrade claim.`,
+      )
+    }
+  })
 }
 
 if (findings.length > 0) {

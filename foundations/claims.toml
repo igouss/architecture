@@ -1,0 +1,9 @@
+# Declared epistemic claims and evidence classes (Foundations F7.8)
+# Lattice (strongest -> weakest): invariant > proof > bounded_model > statistical > slo > benchmark
+# Weaker evidence cannot justify a stronger claim.
+#
+# [[claim]]
+# id = "INV-1"
+# claimed = "invariant"
+# evidence = "invariant"
+# verifier = "just gate"
