@@ -40,6 +40,6 @@ Adopt only when multi-process durability or rolling upgrades require them: trans
 ## 5. Working Loop
 
 1. Deliver in small vertical slices (core + behavior tests + runnable wiring).
-2. Keep public APIs minimal and test observable behavior through public entry points (`arch::inline_core_tests`, `arch::test_reads_repo_files`, `arch::excessive_public_api`).
+2. Keep public APIs minimal and test observable behavior through public entry points (`arch::inline_core_tests`, `arch::test_reads_repo_files`).
 3. Run `just check` after edits and `just gate` before merging.
 4. Stop and ask when requirements conflict, a tier/API break is needed, or a failure repeats.

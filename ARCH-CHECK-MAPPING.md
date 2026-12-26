@@ -21,7 +21,6 @@ This standard uses self-describing, order-free rule handles rather than numbered
 | `arch::hygiene` | `arch::compat_shim` | No deprecation or backward-compatibility shims (`#[deprecated]`, `@deprecated`, `TODO(compat)`) |
 | `arch::hygiene` | `arch::implementation_comment` | No implementation comments (`//`, `/* */`) in `src/` or `tests/`; keep doc comments (`///`, `//!`, `/** */`) and `covers:` annotations |
 | `arch::hygiene` | `arch::missing_negative_fixture` | Negative fixtures prove each lint catches its expected violation (`arch-check fixtures`) |
-| `arch::boundaries` | `arch::excessive_public_api` | Public API exports stay within `max_pub_items` budget |
 | `arch::boundaries` | `arch::missing_adapter_metadata` | Driven adapters declare `port` (and `calls` for cross-context app deps) |
 | `arch::boundaries` | `arch::cross_quantum_sync_call` | Synchronous cross-context calls stay inside one entry quantum's `contexts` |
 | `arch::dependencies` | `arch::forbidden_workspace_dep` | Workspace dependencies obey the role matrix and cross-context isolation |
