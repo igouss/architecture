@@ -16,8 +16,10 @@ This standard uses self-describing, order-free rule handles rather than numbered
 | `arch::safety` | `arch::unsafe_escape` | No `unsafe`, TypeScript `any`, or FFI/extern outside exempted non-core adapters (`ffi_adr`) |
 | `arch::structure` | `arch::missing_unit_metadata` | Explicit unit `role` metadata and required language lint/toolchain config |
 | `arch::structure` | `arch::inline_core_tests` | `domain`/`kit` tests live in external `tests/`, not inside `src/` |
+| `arch::structure` | `arch::test_reads_repo_files` | Tests never read committed repo files outside `fixtures/` and temp dirs |
 | `arch::hygiene` | `arch::silent_lint_suppression` | No silent lint/type suppressions in pure core `src/` |
 | `arch::hygiene` | `arch::compat_shim` | No deprecation or backward-compatibility shims (`#[deprecated]`, `@deprecated`, `TODO(compat)`) |
+| `arch::hygiene` | `arch::implementation_comment` | No implementation comments (`//`, `/* */`) in `src/` or `tests/`; keep doc comments (`///`, `//!`, `/** */`) and `covers:` annotations |
 | `arch::hygiene` | `arch::missing_negative_fixture` | Negative fixtures prove each lint catches its expected violation (`arch-check fixtures`) |
 | `arch::boundaries` | `arch::excessive_public_api` | Public API exports stay within `max_pub_items` budget |
 | `arch::boundaries` | `arch::missing_adapter_metadata` | Driven adapters declare `port` (and `calls` for cross-context app deps) |

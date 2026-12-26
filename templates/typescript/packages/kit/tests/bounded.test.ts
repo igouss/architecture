@@ -11,7 +11,6 @@ test("BoundedString accepts at byte limit and refuses past limit", () => {
   const bad = BoundedString.parse("abcde", 4)
   assert.deepEqual(bad, { _tag: "Err", error: { _tag: "LimitExceeded", max: 4, actual: 5 } })
 
-  // Multi-byte UTF-8 counts bytes, not code units
   const utf8Bad = BoundedString.parse("éé", 3)
   assert.deepEqual(utf8Bad, { _tag: "Err", error: { _tag: "LimitExceeded", max: 3, actual: 4 } })
 })

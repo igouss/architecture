@@ -1,0 +1,2 @@
+// forbidden comment
+pub fn ok() -> i64 { 1 }
