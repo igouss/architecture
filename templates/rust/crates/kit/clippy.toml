@@ -1,4 +1,4 @@
-# BEGIN GENERATED AMBIENT (F5.3)
+# BEGIN GENERATED AMBIENT (arch::ungranted_ambient_authority)
 disallowed-methods = [
     "std::time::SystemTime::now",
     "std::time::Instant::now",
@@ -47,4 +47,4 @@ disallowed-types = [
     "rand::rngs::ThreadRng",
     "std::hash::RandomState",
 ]
-# END GENERATED AMBIENT (F5.3)
+# END GENERATED AMBIENT (arch::ungranted_ambient_authority)

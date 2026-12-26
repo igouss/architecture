@@ -32,7 +32,7 @@ Adopt only when multi-process durability or rolling upgrades require them: trans
 
 ## 4. Machine-Checked Rules vs. Heuristics
 
-[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language source-code rules (`F1.1`–`F5.3`, `F7.4`) alongside each language's native compiler/linter. Run `arch-check list` to print the exact active rules and enforcement layers—do not mirror rule tables or lint flags in prose.
+[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language source-code lints (see [`ARCH-CHECK-MAPPING.md`](ARCH-CHECK-MAPPING.md) for the `F#.#` → `arch::<lint>` mapping) alongside each language's native compiler/linter. Run `arch-check list` or `arch-check explain <lint>` to inspect active lints and enforcement layers—do not mirror lint tables or flags in prose.
 
 **Heuristics (opt-in, not hard errors):** small functions, named enums over opaque booleans, property/model/mutation testing as domain complexity grows.
 
