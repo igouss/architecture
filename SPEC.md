@@ -6,10 +6,12 @@ A product spec lives in `spec/` and says **what** to build and **why**—short e
 
 - **Observable outcomes:** Every requirement names a concrete reply, rejection, query result, or effect—never vague goals like "fast" or "robust".
 - **Stories over prose:** If you can't write a concrete *Given / When / Then* story for a requirement, clarify it before coding.
-- **Stable IDs (`REQ-001`, `INV-1`, `P1`, `S1`, `D1`, `Q1`):** Reference them in tests (`covers: REQ-001, P1`) so behavior stays traceable.
+- **Stable hashids (`igouss/hashid` + `igouss/req`):** Author normative requirements, invariants, properties, and decisions in `spec/*.req.md`, mint content-addressed hashids (`req mint`), project `requirements.toon` (`format: 3`), and cite them in tests (`covers: <id>`, `evidence: <claim>`).
 - **Separate decided from open:** Agents implement decided items and ask before settling open questions (`Q*`).
 
-## Template (`spec/README.md` or `spec/<area>.md`)
+## Template (`spec/README.md` + `spec/<area>.req.md`)
+
+`spec/README.md` holds product context, domain boundaries, vertical slices, and open questions:
 
 ```markdown
 # <Product> — <one-line purpose>
@@ -21,35 +23,44 @@ Tier: 0 | 1 | 2 · Language(s): Rust | TypeScript | Blood
 - **Terms:** `Term` = exact meaning used in code.
 
 ## 2. Domain Model (Tier 1+)
-- **Contexts / Aggregates:** name, lifecycle states, invariants (`INV-*`).
+- **Contexts / Aggregates:** name, lifecycle states, invariants (defined in `spec/<area>.req.md`).
 - **Commands:** `Command` → `Facts` | `Rejections` | `Reply`.
 - **Ports (if any):** interface, operations, typed failure classes (`transient` / `permanent` / `refused`).
 
-## 3. Requirements & Stories
-`REQ-001` <clear trigger and exact observable outcome>.
-- **Story:** Given `<prior commands/state>`, when `<command + actor>`, then `<facts + reply | rejection>`.
+## 3. Requirements, Invariants & Properties
+Normative items live in `spec/<area>.req.md` and project to `requirements.toon` (`format: 3`) via `igouss/req`.
 
-## 4. Invariants & Properties
-- `INV-1` <statement always true of state>
-- `P1` (`invariant` | `round-trip` | `model` | `facts-apply`) covers `REQ-001, INV-1`
-
-## 5. Slices
+## 4. Slices
 | Slice | Goal | Covers | Demo / Verification | Status |
 | --- | --- | --- | --- | --- |
-| `S1` | Walking skeleton | `REQ-001`, `P1` | `just demo-s1` | `in progress` |
+| `S1` | Walking skeleton | `cart-a1b2, cart-c3d4` | `just demo-s1` | `in progress` |
 
-## 6. Decisions, Open Questions & Non-Goals
+## 5. Decisions, Open Questions & Non-Goals
 - `D1` (or `docs/adr/D1-title.md`): Decision + trade-offs.
 - `Q1`: Open question + options (do not guess).
 - **Non-goals:** Explicitly out of scope for now.
 ```
 
-## Worked Example
+## Worked Example (`spec/cart.req.md`)
 
 ```markdown
-`CART-001` When `AddItem` exceeds the cart's 50-item limit, reject with `CartFull { max: 50 }`.
-- **Story:** Given a cart with 50 items, when `AddItem { sku: "mug", qty: 1 }`, then rejected `CartFull { max: 50 }` and state is unchanged.
+---
+prefix: cart
+---
 
-`P1` (`invariant`, covers `CART-001, INV-CART-1`): For any generated command sequence, `cart.items.len() <= 50`.
-`P2` (`facts-apply`, covers `INV-CART-1`): `decide` never emits a fact that `apply` marks `Impossible`.
+## `cart-a1b2` Reject AddItem when cart exceeds 50-item limit
+kind: requirement
+claim: invariant
+
+### Acceptance
+
+- `cart-a1b2.1` Given a cart with 50 items, when `AddItem { sku: "mug", qty: 1 }`, then rejected `CartFull { max: 50 }` and state is unchanged.
+
+## `cart-c3d4` Cart item count never exceeds 50 across any command sequence
+kind: property
+claim: invariant
+
+### Acceptance
+
+- `cart-c3d4.1` For any generated command sequence, `cart.items.len() <= 50` and `decide` never emits a fact that `apply` marks `Impossible`.
 ```
