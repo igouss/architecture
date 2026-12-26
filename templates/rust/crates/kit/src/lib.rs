@@ -8,6 +8,8 @@
 
 extern crate alloc;
 
+pub mod attestation;
+
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;

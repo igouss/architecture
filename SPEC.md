@@ -6,7 +6,7 @@ A product spec lives in `spec/` and states **what** to build and **why**—high-
 
 - **Observable outcomes:** Name concrete replies, rejections, query results, or effects—never vague goals or implementation details.
 - **Stories over prose:** Every requirement should support a clear *Given / When / Then* behavior check.
-- **Semantic, order-free IDs:** Use self-describing handles instead of arbitrary numbers—`req:<area>.<behavior>`, `inv:<area>.<guarantee>`, `prop:<area>.<property>`, `slice:<name>`, `adr:<slug>` (`docs/adr/<slug>.md`), and `q:<topic>`. Reference them in tests (`covers: req:<area>.<behavior>`) so behavior stays traceable. *(For large, multi-agent-minted `.req.md` corpora, use `req` + `hashid`.)*
+- **Semantic, order-free IDs:** Use self-describing handles instead of arbitrary numbers—`req:<area>.<behavior>`, `inv:<area>.<guarantee>`, `prop:<area>.<property>`, `slice:<name>`, `adr:<slug>` (`docs/adr/<slug>.md`), and `q:<topic>`. Reference them in tests (`covers: req:<area>.<behavior>`) so behavior stays traceable. *(For large, multi-agent-minted `.req.md` corpora, use `igouss/req` + `igouss/hashid` with `kind:` / `claim:` attributes projected to `requirements.toon` `format: 3`.)*
 - **Separate decided from open:** Implement decided items; never silently settle open questions (`q:*`).
 
 ## Template (`spec/README.md` or `spec/<area>.md`)
