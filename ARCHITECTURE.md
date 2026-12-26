@@ -1,81 +1,44 @@
 # Architecture
 
-A short, hill-climbable guide for building maintainable software with AI agents across **Rust**, **TypeScript**, and **Blood**.
+A high-level, hill-climbable guide for building maintainable software with humans and AI agents across **Rust**, **TypeScript**, and **Blood**.
 
-## Philosophy: Hill-Climb Under Guard
+## Philosophy
 
-1. **Start small; escalate at the last responsible moment.** Never pay distributed-system ceremony on day 1.
-2. **Tools enforce laws; prose gives heuristics.** If a rule matters enough to block work, add a check + negative fixture (`tests/fixtures/foundations/<ID>/`) whose error message tells the agent the exact fix in one sentence.
-3. **Retire or relax rules deliberately.** When a check fights reality without catching bugs, change or remove it rather than working around it.
-4. **Precedence:** If a checker and this document disagree, stop and reconcile them—never silently bypass a check.
+1. **Start small; escalate at the last responsible moment.** Never pay distributed-system ceremony early.
+2. **Tools enforce laws; docs stay high-level and open.** Never repeat code, configs, or implementation literals in prose (`F7.9`). Promote a constraint into a checker + negative fixture (`F7.4`) only when it prevents real bugs.
+3. **Retire rules deliberately.** Relax or delete checks that fight reality instead of working around them.
+4. **Precedence:** If a checker and prose disagree, stop and reconcile—never silently suppress.
 
 ## 1. Three Tiers
 
-Pick the lowest tier that fits the project (record it in `AGENTS.md`). Promote a module or service to the next tier only when a real scaling, deployment, or reliability constraint appears.
+Pick the lowest tier that fits (record it in `AGENTS.md`) and promote only when a real scaling or reliability constraint appears.
 
-| Tier | Typical Project | Structure | What You Skip |
-| --- | --- | --- | --- |
-| **Tier 0** | Library, plugin, CLI, script, infra tool | Pure core (`auth.ts`, `core.rs`, `model.blood`) + thin effectful shell + fast unit tests + 1 wiring smoke test | Port crates, outbox/relay, sagas, DTO migrations |
-| **Tier 1** | Single-process app or service | One package per context (`domain/`, `ports/`, `app/`) or split crates when shared; in-memory port twins; driving/driven adapters; `entry/` composition root | Outbox/relay, cross-quantum facts, expand/contract deploys |
-| **Tier 2** | Multi-quantum / distributed system | Independent quanta meeting only through published facts; transactional outbox + idempotent relay; coordinators/sagas; DTO versioned migrations; timeouts/bulkheads/circuit breakers | — |
+| Tier | Fits | Shape |
+| --- | --- | --- |
+| **Tier 0** | Library, plugin, CLI, infra tool | Pure core module + thin effectful shell + fast behavior tests |
+| **Tier 1** | Single-process app or service | Context packages (`domain/`, `ports/`, `app/`), in-memory port twins, adapters, `entry/` composition root |
+| **Tier 2** | Multi-quantum / distributed system | Independent quanta communicating via published facts, transactional outbox/relay, coordinators/sagas, versioned DTO migrations, edge resilience |
 
 ## 2. Core Shape (All Tiers)
 
-**Functional Core / Imperative Shell.** Keep business decisions deterministic, synchronous, and hostless; push I/O, time, randomness, secrets, and framework wiring to the outer shell (`entry/` and adapters).
+- **Functional Core / Imperative Shell:** Keep domain logic deterministic, synchronous, and hostless; push I/O, time, randomness, secrets, and framework wiring to `entry/` and adapters.
+- **Decider shape (stateful domains):** `initial() -> State`, `decide(state, cmd, env) -> Ok({ facts, requests, reply }) | Rejected`, `apply(state, fact) -> Applied | Impossible`. Saved state is the source of truth (no event sourcing by default).
+- **Failure separation:** Malformed inputs fail at boundary parsing; business-rule violations return typed `Rejection`s; programming errors are made unrepresentable; outbound failures use typed port errors (`transient` / `permanent` / `refused`).
+- **Ports & twins (Tier 1+):** Declare outbound capabilities as interfaces with in-memory twins so tests and simulations run offline. Only `entry/` holds ambient authority.
 
-For stateful domain logic (Tier 1+ or complex Tier 0 state machines), use the **Decider** shape:
+## 3. Tier 2 Escalations (Opt-In)
 
-```text
-initial() -> State
-decide(state, command, env) -> Ok({ facts, requests, reply }) | Rejected(Rejection)
-apply(state, fact) -> Applied(next_state) | Impossible(same_state)
-evolve(state, fact) -> State     // applies fact, discarding Impossible tag (probed by property tests)
-```
-
-- **State:** Model lifecycles as sum types; make invalid states unrepresentable. Parse untrusted inputs at boundaries into valid value types (`BoundedVec`, `BoundedString`, `BoundedMap` when limits matter).
-- **No event sourcing by default:** Saved state is the source of truth; facts describe state transitions and notify subscribers.
-- **Ports & in-memory twins (Tier 1+):** Declare outbound capabilities as interfaces (`trait`, Effect Service, Blood `service`). Every port gets an in-memory twin so stories, demos, and simulations run offline and deterministically.
-- **Composition root (`entry/`):** Only the entry point holds ambient authority (env, config, secrets) and hands each adapter the narrowest capability it needs.
-
-### Failure Taxonomy
-
-| Cause | Representation | Handled By |
-| --- | --- | --- |
-| Malformed external input | Parse failure at boundary | Driving adapter (never reaches domain) |
-| Valid input breaking a business rule | Typed `Rejection` variant | Domain `decide` (changes nothing) |
-| Programming error | Made unrepresentable; otherwise defect/trap | Never disguised as a rejection |
-| Outbound / host failure | Typed port failure (`transient` / `permanent` / `refused`) | App / adapter policy |
-
-## 3. Tier 2 Escalations (Opt-In Only)
-
-Adopt these only when a service actually needs multi-process reliability, rolling upgrades, or external durability:
-
-- **Transactional outbox & idempotent relay:** Save `(state, handled_idempotency_keys, outbox)` atomically; deliver facts and execute `Request` effects at-least-once with idempotency keys; park items after bounded backoff retries without blocking other instances.
-- **Escalation for writes:** Single aggregate → atomic coordinator → compensating saga.
-- **Shipped contracts:** Evolve wire/API contracts additively; deprecate with `remove after YYYY-MM-DD`; migrate stored state via versioned DTO twins (`dto/v<N>`) + golden tests.
-- **Edge stability:** Out-of-process driven adapters bound latency (`timeout`), concurrency (bulkhead), and outages (circuit breaker); driving adapters bound request size before parsing.
+Adopt only when multi-process durability or rolling upgrades require them: transactional outbox + idempotent relay; write escalation (`aggregate → coordinator → compensating saga`); additive contract evolution with versioned stored-state DTOs; bounded edge timeouts, bulkheads, circuit breakers, and request-size limits.
 
 ## 4. Machine-Checked Rules vs. Heuristics
 
-All languages share one polyglot checker ([`igouss/arch-check`](https://github.com/igouss/arch-check)) for full cross-language parity, plus each language's native compiler/linter gate. Run `just check-list` (or `arch-check list`) in any project to print the **exact rules and enforcement layers active today**:
+[`igouss/arch-check`](https://github.com/igouss/arch-check) enforces cross-language rules (`F1.1`–`F7.9`) alongside each language's native compiler/linter. Run `arch-check list` to print the exact active rules and enforcement layers—do not mirror rule tables or lint flags in prose.
 
-| ID | Rule (Enforced by `just check` / `arch-check`) | Scope |
-| --- | --- | --- |
-| **F1.1** | Pure/hostless core (no OS/network/clock/env I/O, no Blood `needs`/caps) | `domain`, `api`, `kit` |
-| **F1.2** | No unsafe or unsound type escapes (`unsafe`, `any`, `extern`/`ffi`) | All units (except `ffi_adr`-backed FFI) |
-| **F1.3 / F1.5** | Zero compiler/linter warnings; explicit role metadata | All units |
-| **F2.1–F2.3** | Exhaustive sum-type matches; no panics/unchecked indexing/console output in core | `domain`, `api`, `core` |
-| **F2.9 / F2.12** | Domain stays synchronous; domain tests live outside `src/` | `domain`, `kit` |
-| **F3.1–F3.3** | No silent lint suppressions (`domain`/`api`/`kit`); no deprecation shims; small public API budget | `domain`, `api`, `kit`, `app` |
-| **F4.1–F4.7** | Workspace dependency direction, domain dep allow-list, test deps isolated, confined vendor deps, port/quantum declarations | Workspace |
-| **F5.3** | Ambient host authority confined to `foundations/ambient.toml` (synced to `clippy.toml` / Blood `caps`) | Scoped units |
-| **F7.4 / F7.6–F7.8** | Negative fixtures prove checks; ADRs are current (`Accepted`/`Proposed`) with `## Revisit When` & `## Trade-offs`; no broken relative Markdown links; spec ID integrity | Fixtures, `docs/`, `spec/` |
+**Heuristics (opt-in, not hard errors):** small functions, named enums over opaque booleans, property/model/mutation testing as domain complexity grows.
 
-**Hill-climbable heuristics (not hard errors by default):** prefer small functions, avoid opaque boolean flags where a named enum is clearer, add property/model tests (`proptest`, `fast-check`, `Stateright`, `pkg/verify`) and mutation tests as domain complexity grows. Promote any heuristic into `arch-check` + a negative fixture the moment it prevents a real class of bugs.
+## 5. Working Loop
 
-## 5. Working Loop (Humans & Agents)
-
-1. **Work in small vertical slices:** Cut end-to-end (core + test + runnable wiring/demo) so behavior is observable early.
-2. **Test behavior through a small public API:** Keep exports minimal and test only observable behavior through public entry points (`F2.12` external `tests/`). Favor a few high-signal story/invariant tests + 1 wiring smoke test over heavy internal unit tests.
-3. **Run `just check` after edits** and `just gate` before merging. Fix code or intentionally update the check—never suppress silently.
-4. **Stop and ask** when: requirements conflict, a new tier/dependency/public API break is needed, or fixing the same failure loops twice.
+1. Deliver in small vertical slices (core + behavior tests + runnable wiring).
+2. Keep public APIs minimal and test observable behavior through public entry points (`F2.12`, `F3.3`).
+3. Run `just check` after edits and `just gate` before merging.
+4. Stop and ask when requirements conflict, a tier/API break is needed, or a failure repeats.
