@@ -5,7 +5,7 @@ A high-level, hill-climbable guide for building maintainable software with human
 ## Philosophy
 
 1. **Start small; escalate at the last responsible moment.** Never pay distributed-system ceremony early.
-2. **Tools enforce laws on code; docs stay high-level and open.** Never repeat code, configs, or mechanical rules in prose. Promote a code constraint into a checker only when it prevents real bugs.
+2. **Code is the single source of truth; docs stay high-level and open.** Never repeat code, configs, inventories, or mechanical rules in prose—discover what is active from code. Promote a code constraint into a checker only when it prevents real bugs.
 3. **Retire rules deliberately.** Relax or delete checks that fight reality instead of working around them.
 4. **Precedence:** If a checker and prose disagree, stop and reconcile—never silently suppress.
 
@@ -32,7 +32,7 @@ Adopt only when multi-process durability or rolling upgrades require them: trans
 
 ## 4. Mechanical Checks & Heuristics
 
-[`igouss/arch-check`](https://github.com/igouss/arch-check) and each language's native compiler/linter enforce mechanical checks directly—do not document or mirror them in prose (`arch-check list` / `arch-check explain <lint>` are the source of truth).
+[`igouss/arch-check`](https://github.com/igouss/arch-check) and each language's native compiler/linter enforce mechanical checks directly—do not document or mirror them in prose (`arch-check list` / `arch-check explain <lint>` and repo configs are the source of truth). Source-level analysis and architecture enforcement are continuous WIP as this greenfield stack evolves alongside bleeding-edge frameworks.
 
 **Heuristics (opt-in, not hard errors):** small functions, named enums over opaque booleans, property/model/mutation testing as domain complexity grows.
 
